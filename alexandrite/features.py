@@ -58,8 +58,8 @@ def _diff(fn, board, me):
     return fn(board, me) - fn(board, not me)
 
 
-def all_features(board, max_depth=99):
-    """{move: [feature values in NAMES order]}. Tactics deeper than `max_depth` plies are not seen."""
+def all_features(board, sees=lambda tactic: True):
+    """{move: [feature values in NAMES order]}. A tactic only counts if `sees(tactic)` is true."""
     me = board.turn
     tacs = tactics_by_move(board)
     hang_me = _hang_value(board, me)
@@ -74,7 +74,7 @@ def all_features(board, max_depth=99):
         promo = VAL[m.promotion] - 1 if m.promotion else 0
         check = board.gives_check(m)
         board.push(m)
-        seen = sum(TACTIC_VALUE[t.kind] for t in tacs.get(m, []) if t.depth <= max_depth)
+        seen = sum(TACTIC_VALUE[t.kind] for t in tacs.get(m, []) if sees(t))
         out[m] = [
             cap_val + promo,
             hang_me - _hang_value(board, me),

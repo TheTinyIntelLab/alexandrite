@@ -23,7 +23,7 @@ def test_hanging_the_queen_hurts_safety_and_saving_it_helps():
 def test_tactic_is_invisible_beyond_the_horizon():
     fen = "r3k3/8/4N3/8/8/8/8/4K3 w - - 0 1"
     assert feats(fen, "e6c7")["tactic"] > 0  # fork pays off 3 plies out
-    assert feats(fen, "e6c7", max_depth=2)["tactic"] == 0
+    assert feats(fen, "e6c7", sees=lambda t: t.depth <= 2)["tactic"] == 0
 
 
 def test_mate_in_one_dominates():
