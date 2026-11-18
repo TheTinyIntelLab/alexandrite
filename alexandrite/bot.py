@@ -34,7 +34,9 @@ class Bot:
         """React to the opponent's move: how far is the position from what the bot expected?"""
         if self.expected is None or not self.emotions:
             return
-        now = outlook(board, self.base.horizon, self.base.breadth)
+        h = self.base.horizon
+        # same leaf parity as `expected` (searched h plies from the bot's own move), or the swing is biased
+        now = outlook(board, h - 2 if h > 1 else 1, self.base.breadth, h >= 3)
         self.state.observe(max(-15, min(15, now - self.expected)), max(-15, min(15, now)), self.elo)
 
     def choose(self, board):

@@ -53,14 +53,15 @@ def bend(prof, weights, state, elo, names):
     careless = max(0.0, NEUTRAL["respect"] - state.respect)  # facing someone who looks weaker
     prof = replace(
         prof,
-        horizon=max(1, prof.horizon - round(2 * r * nerv) - round(r * careless)),
+        horizon=max(1, prof.horizon - round(1.2 * r * nerv) - round(0.6 * r * careless)),
         candidates=max(4, round(prof.candidates * (1 - 0.5 * r * nerv))),
-        safety_check=max(0.0, prof.safety_check - r * (0.25 * conf + 0.4 * nerv + 0.2 * careless)),
+        safety_check=max(0.0, prof.safety_check - r * (0.15 * conf + 0.2 * nerv + 0.1 * careless)),
         temperature=prof.temperature * (1 + r * nerv),
     )
     w = dict(zip(names, weights))
     w["safety"] *= 1 + r * nerv
     w["simplify"] += 0.5 * r * conf
-    w["tactic"] += r * state.risk * 0.5
-    w["sharpness"] += r * state.risk * 0.05
+    bold = state.risk - NEUTRAL["risk"]  # zero at neutral, so a calm bot is not nudged
+    w["tactic"] += r * bold * 0.5
+    w["sharpness"] += r * bold * 0.05
     return prof, [w[n] for n in names]

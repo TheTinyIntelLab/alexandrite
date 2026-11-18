@@ -73,18 +73,35 @@ def salient(board, rng=None):
     return sorted(moves, key=key)
 
 
-def _negamax(board, depth, alpha, beta, breadth):
+def _settle(board, alpha, beta, plies):
+    """Captures only, so a leaf does not stop halfway through a trade. Stand-pat is always allowed."""
+    stand = material(board)
+    if plies == 0 or stand >= beta:
+        return stand
+    alpha = max(alpha, stand)
+    for m in salient(board):
+        if not board.is_capture(m):
+            break
+        board.push(m)
+        alpha = max(alpha, -_settle(board, -beta, -alpha, plies - 1))
+        board.pop()
+        if alpha >= beta:
+            break
+    return alpha
+
+
+def _negamax(board, depth, alpha, beta, breadth, settle=False):
     if depth == 0:
         if not any(board.legal_moves):
             return -1000 if board.is_check() else 0
-        return material(board)
+        return _settle(board, alpha, beta, 2) if settle else material(board)
     moves = salient(board)
     if not moves:
         return -1000 - depth if board.is_check() else 0
     best = -10_000
     for m in moves[:breadth]:
         board.push(m)
-        v = -_negamax(board, depth - 1, -beta, -alpha, breadth)
+        v = -_negamax(board, depth - 1, -beta, -alpha, breadth, settle)
         board.pop()
         best = max(best, v)
         alpha = max(alpha, v)
@@ -94,17 +111,18 @@ def _negamax(board, depth, alpha, beta, breadth):
 
 
 def lookahead(board, move, horizon, breadth):
-    """Material change for the mover after `horizon` plies, counting the move itself as ply 1."""
+    """Material change for the mover after `horizon` plies, counting the move itself as ply 1.
+    From 3 plies up the leaf settles captures; below that the bot is greedy and stops mid-trade."""
     start = material(board)
     board.push(move)
-    v = -_negamax(board, horizon - 1, -10_000, 10_000, breadth)
+    v = -_negamax(board, horizon - 1, -10_000, 10_000, breadth, horizon >= 3)
     board.pop()
     return v - start
 
 
-def outlook(board, horizon, breadth):
-    """What the side to move expects to hold in material after `horizon` plies of its own search."""
-    return _negamax(board, max(0, horizon - 1), -10_000, 10_000, breadth)
+def outlook(board, plies, breadth, settle):
+    """Material the side to move expects to hold after `plies` plies of its own search."""
+    return _negamax(board, plies, -10_000, 10_000, breadth, settle)
 
 
 def noticed(rng, prof, tactic):
