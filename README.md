@@ -16,6 +16,7 @@ Stockfish (`judge.py`) only grades finished games and anchors strength in `calib
 
 ```
 uv sync
+python -m alexandrite.gui                        # play it in your browser at http://localhost:8765
 python -m alexandrite.play                       # UCI engine, setoption name UCI_Elo value 1200
 python -m alexandrite.play --match 1600 800 10   # self-play
 python -m alexandrite.calibrate 1200 1600        # bands vs limited Stockfish
