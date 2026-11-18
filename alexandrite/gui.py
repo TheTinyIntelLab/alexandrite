@@ -134,6 +134,14 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def main():
+    import webbrowser
+
+    print("alexandrite is running at http://localhost:8765 (Ctrl+C to stop)")
+    server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
+    threading.Timer(0.5, webbrowser.open, ["http://localhost:8765"]).start()
+    server.serve_forever()
+
+
 if __name__ == "__main__":
-    print("http://localhost:8765")
-    ThreadingHTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
+    main()

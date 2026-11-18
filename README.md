@@ -25,6 +25,15 @@ uv run pytest
 
 Stockfish is expected at `.engines/stockfish/` (or set `STOCKFISH`). Tests that need it skip if it is missing.
 
+## Build a Linux executable
+
+```
+uv run --with pyinstaller pyinstaller --onefile --name alexandrite --distpath ../ExportBench1 \
+  --workpath /tmp/pyi-work --specpath /tmp/pyi-work --paths . --exclude-module pytest launcher.py
+```
+
+`./alexandrite` opens the browser game. `./alexandrite --uci` runs as a UCI engine. About 10 MB, no Python needed.
+
 ## Where it stands
 
 - Strength order holds: 1200 beats 800 (0.81), 1600 beats 1200 (0.56), every band beats a random mover.
