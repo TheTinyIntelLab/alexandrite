@@ -1,0 +1,66 @@
+"""The state vector: confidence, nervousness, risk, respect.
+
+It moves with how good the opponent's moves look *to the bot* (its own horizon, not the truth),
+small for small swings, big for big ones. It then bends the bot's profile and move weights.
+Every constant here is a starting guess to calibrate.
+"""
+import math
+from dataclasses import dataclass, replace
+
+NEUTRAL = {"confidence": 0.0, "nervousness": 0.2, "risk": 0.3, "respect": 0.5}
+LOW = {"confidence": -1.0, "nervousness": 0.0, "risk": 0.0, "respect": 0.0}
+DECAY = 0.15  # share of the gap to neutral closed after every observed move
+
+
+def reactivity(elo):
+    """How strongly the states bend play: full below 1600, fading to 0.1 at 3000 (engines stay flat)."""
+    if elo <= 1600:
+        return 1.0
+    if elo >= 3000:
+        return 0.1
+    return 1.0 - 0.9 * (elo - 1600) / 1400
+
+
+def _squash(swing):
+    """Pawn swing to -1..1: a 0.2 pawn nudge barely registers, a hung queen saturates."""
+    return math.tanh(max(-15, min(15, swing)) / 3)
+
+
+@dataclass
+class State:
+    confidence: float = NEUTRAL["confidence"]
+    nervousness: float = NEUTRAL["nervousness"]
+    risk: float = NEUTRAL["risk"]
+    respect: float = NEUTRAL["respect"]
+
+    def observe(self, swing, eval_now, elo):
+        """swing: how much better (+) or worse (-) the position is than the bot expected, in pawns."""
+        r, g = reactivity(elo), _squash(swing)
+        self.confidence += 0.5 * g * r
+        self.nervousness += (0.5 * -g if g < 0 else -0.15 * g) * r
+        self.respect += -0.2 * g * r  # they blundered -> less respect, they hurt me -> more
+        self.risk += (0.1 if eval_now < -3 else 0.0) * r
+        for name, neutral in NEUTRAL.items():
+            v = getattr(self, name)
+            v += (neutral - v) * DECAY
+            setattr(self, name, max(LOW[name], min(1.0, v)))
+
+
+def bend(prof, weights, state, elo, names):
+    """Return (profile, weights) after the state has pushed on them."""
+    r = reactivity(elo)
+    conf, nerv = max(0.0, state.confidence), max(0.0, state.nervousness - NEUTRAL["nervousness"])
+    careless = max(0.0, NEUTRAL["respect"] - state.respect)  # facing someone who looks weaker
+    prof = replace(
+        prof,
+        horizon=max(1, prof.horizon - round(2 * r * nerv) - round(r * careless)),
+        candidates=max(4, round(prof.candidates * (1 - 0.5 * r * nerv))),
+        safety_check=max(0.0, prof.safety_check - r * (0.25 * conf + 0.4 * nerv + 0.2 * careless)),
+        temperature=prof.temperature * (1 + r * nerv),
+    )
+    w = dict(zip(names, weights))
+    w["safety"] *= 1 + r * nerv
+    w["simplify"] += 0.5 * r * conf
+    w["tactic"] += r * state.risk * 0.5
+    w["sharpness"] += r * state.risk * 0.05
+    return prof, [w[n] for n in names]

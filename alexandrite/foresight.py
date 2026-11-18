@@ -102,6 +102,11 @@ def lookahead(board, move, horizon, breadth):
     return v - start
 
 
+def outlook(board, horizon, breadth):
+    """What the side to move expects to hold in material after `horizon` plies of its own search."""
+    return _negamax(board, max(0, horizon - 1), -10_000, 10_000, breadth)
+
+
 def noticed(rng, prof, tactic):
     """Does the bot spot this tactic? Immediate ones always, quiet ones by recognition, none beyond the horizon."""
     if tactic.depth > prof.horizon:

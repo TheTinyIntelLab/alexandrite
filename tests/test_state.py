@@ -1,0 +1,64 @@
+import chess
+
+from alexandrite.bot import Bot
+from alexandrite.foresight import profile
+from alexandrite.state import NEUTRAL, State, bend, reactivity
+from alexandrite.features import NAMES
+
+W = [1.0] * len(NAMES)
+
+
+def test_big_swing_moves_the_state_far_more_than_a_small_one():
+    small, big = State(), State()
+    small.observe(0.2, 0, 1200)
+    big.observe(9, 0, 1200)
+    assert 0 < small.confidence < 0.1 < 0.4 < big.confidence
+
+
+def test_opponent_blunder_lifts_confidence_and_cuts_respect():
+    s = State()
+    s.observe(9, 5, 1200)
+    assert s.confidence > 0 and s.respect < NEUTRAL["respect"] and s.nervousness < NEUTRAL["nervousness"]
+
+
+def test_being_hurt_raises_nervousness_and_respect():
+    s = State()
+    s.observe(-9, -5, 1200)
+    assert s.nervousness > NEUTRAL["nervousness"] and s.respect > NEUTRAL["respect"] and s.confidence < 0
+
+
+def test_state_decays_back_and_stays_bounded():
+    s = State()
+    for _ in range(20):
+        s.observe(-15, -15, 1200)
+    assert -1 <= s.confidence and s.nervousness <= 1 and s.respect <= 1
+    for _ in range(60):
+        s.observe(0, 0, 1200)
+    assert abs(s.nervousness - NEUTRAL["nervousness"]) < 0.02
+
+
+def test_nervous_bot_sees_less_and_plays_looser():
+    s = State(nervousness=0.9)
+    base = profile(1600)
+    p, w = bend(base, W, s, 1600, NAMES)
+    assert p.horizon < base.horizon and p.temperature > base.temperature and p.safety_check < base.safety_check
+
+
+def test_top_bands_barely_react():
+    assert reactivity(3000) == 0.1 < reactivity(2000) < reactivity(1600) == 1.0
+    p, _ = bend(profile(3000), W, State(nervousness=0.9), 3000, NAMES)
+    assert p.horizon >= profile(3000).horizon - 1
+
+
+def test_bot_gets_confident_after_opponent_leaves_a_queen_hanging():
+    bot = Bot(1200, seed=3)
+    bot.expected = -4  # it thought it was a rook against a queen
+    bot.observe(chess.Board("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1"))  # but Rxd5 just wins the queen
+    assert bot.state.confidence > 0.3
+
+
+def test_bot_with_emotions_off_keeps_a_flat_state():
+    bot = Bot(1200, seed=3, emotions=False)
+    bot.expected = -4
+    bot.observe(chess.Board("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1"))
+    assert bot.state.confidence == 0

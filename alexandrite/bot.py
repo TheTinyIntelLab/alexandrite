@@ -6,7 +6,8 @@ import math
 import random
 
 from .features import NAMES, all_features
-from .foresight import lookahead, noticed, profile, salient
+from .foresight import lookahead, material, noticed, outlook, profile, salient
+from .state import State, bend
 
 WEIGHTS = dict(
     material=1.0, safety=1.0, threat=0.3, tactic=1.0, king_safety=0.2,
@@ -21,14 +22,27 @@ def score(vec, weights):
 
 
 class Bot:
-    def __init__(self, elo, seed=None):
+    def __init__(self, elo, seed=None, emotions=True):
         self.elo = elo
-        self.prof = profile(elo)
+        self.base = profile(elo)
         self.rng = random.Random(seed)
+        self.emotions = emotions
+        self.state = State()
+        self.expected = None  # material the bot thought it would hold after its last move
+
+    def observe(self, board):
+        """React to the opponent's move: how far is the position from what the bot expected?"""
+        if self.expected is None or not self.emotions:
+            return
+        now = outlook(board, self.base.horizon, self.base.breadth)
+        self.state.observe(max(-15, min(15, now - self.expected)), max(-15, min(15, now)), self.elo)
 
     def choose(self, board):
-        prof, rng = self.prof, self.rng
+        self.observe(board)
+        prof, rng = self.base, self.rng
         weights = [WEIGHTS[n] for n in NAMES]
+        if self.emotions:
+            prof, weights = bend(prof, weights, self.state, self.elo, NAMES)
         if rng.random() >= prof.safety_check:  # blind spot: skipped the "is it safe?" check
             weights[NAMES.index("safety")] = 0.0
         feats = all_features(board, sees=lambda t: noticed(rng, prof, t))
@@ -45,4 +59,6 @@ class Bot:
         moves = list(scored)
         vals = [max(-CAP, min(CAP, scored[m])) / prof.temperature for m in moves]
         top = max(vals)
-        return rng.choices(moves, [math.exp(v - top) for v in vals])[0]
+        pick = rng.choices(moves, [math.exp(v - top) for v in vals])[0]
+        self.expected = min(CAP, material(board) + lookahead(board, pick, prof.horizon, prof.breadth))
+        return pick

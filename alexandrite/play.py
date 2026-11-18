@@ -12,7 +12,7 @@ from .bot import Bot
 
 
 def uci_loop(inp=sys.stdin, out=sys.stdout):
-    board, elo = chess.Board(), 1200
+    board, elo, bot = chess.Board(), 1200, None
     for line in inp:
         t = line.split()
         if not t:
@@ -23,16 +23,17 @@ def uci_loop(inp=sys.stdin, out=sys.stdout):
         elif t[0] == "isready":
             print("readyok", file=out)
         elif t[0] == "setoption" and "UCI_Elo" in t:
-            elo = int(t[-1])
+            elo, bot = int(t[-1]), None
         elif t[0] == "ucinewgame":
-            board = chess.Board()
+            board, bot = chess.Board(), None
         elif t[0] == "position":
             i = t.index("moves") if "moves" in t else len(t)
             board = chess.Board() if t[1] == "startpos" else chess.Board(" ".join(t[2:i]))
             for m in t[i + 1 :]:
                 board.push_uci(m)
         elif t[0] == "go":
-            print("bestmove", Bot(elo).choose(board).uci(), file=out)
+            bot = bot or Bot(elo)  # kept across moves so its state carries through the game
+            print("bestmove", bot.choose(board).uci(), file=out)
         elif t[0] == "quit":
             break
         out.flush()
