@@ -62,3 +62,17 @@ def test_bot_with_emotions_off_keeps_a_flat_state():
     bot.expected = -4
     bot.observe(chess.Board("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1"))
     assert bot.state.confidence == 0
+
+
+def test_hung_queen_crushes_high_confidence_but_a_win_does_not_pin_it():
+    s = State(confidence=0.9)
+    s.observe(-9, -5, 1200)
+    assert s.confidence < 0
+    gain = State()
+    for _ in range(6):
+        gain.observe(9, 5, 1200)
+    assert gain.confidence < 0.8  # repeated wins level off, they do not pin at 1.0
+    loss, win = State(), State()
+    loss.observe(-5, 0, 1200)
+    win.observe(5, 0, 1200)
+    assert -loss.confidence > win.confidence  # losses sting more than wins please

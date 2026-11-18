@@ -27,9 +27,12 @@ body{font:16px system-ui;background:#1e1e24;color:#eee;margin:0;display:flex;gap
 <div>Bot Elo <input id=elo type=number value=1200 min=100 max=3000 step=100 style="width:80px">
 <select id=side><option value=1>I play white</option><option value=0>I play black</option></select>
 <button onclick=newGame()>New game</button></div>
-<p id=status></p><h3>Bot state</h3><div id=state></div><div id=moves></div></div>
+<p id=status></p>
+<div id=promo style="display:none">Promote to: <button onclick="move(pending+'q')">Queen</button>
+<button onclick="move(pending+'r')">Rook</button><button onclick="move(pending+'b')">Bishop</button>
+<button onclick="move(pending+'n')">Knight</button></div><h3>Bot state</h3><div id=state></div><div id=moves></div></div>
 <script>
-let sel=null,white=true,legal=[];
+let sel=null,white=true,legal=[],pending=null;
 const $=id=>document.getElementById(id);
 async function call(path,body){const r=await fetch(path,body?{method:'POST',body:JSON.stringify(body)}:{});return r.json()}
 function show(v){
@@ -42,28 +45,34 @@ $('board').onclick=async e=>{
   let f=Math.floor((e.clientX-r.left)/r.width*8),k=Math.floor((e.clientY-r.top)/r.height*8);
   if(f<0||f>7||k<0||k>7)return;
   const sq='abcdefgh'[white?f:7-f]+(white?8-k:k+1);
-  if(sel&&legal.includes(sel+sq)){const from=sel;sel=null;$('status').textContent='Bot is thinking...';
-    show(await call('/api/move',{uci:from+sq}));return}
+  if(sel&&legal.includes(sel+sq+'q')){pending=sel+sq;$('promo').style.display='block';return}
+  if(sel&&legal.includes(sel+sq))return move(sel+sq);
   sel=sq;show(await call('/api/view?sel='+sq))};
+async function move(uci){sel=null;pending=null;$('promo').style.display='none';$('status').textContent='Bot is thinking...';
+  show(await call('/api/move',{uci}))}
 newGame();
 </script>"""
 
 
 class Game:
-    def __init__(self, elo=1200, white=True):
-        self.board, self.bot, self.white = chess.Board(), Bot(elo), white
-        if not white:
+    def __init__(self, elo=1200, white=True, fen=None):
+        self.board, self.bot, self.white = chess.Board(fen) if fen else chess.Board(), Bot(elo), white
+        self.root = self.board.copy()  # where the game started, so the move list also works from a FEN
+        if self.board.turn != white:
             self.reply()
 
+    def over(self):
+        return self.board.is_game_over(claim_draw=True)
+
     def reply(self):
-        if not self.board.is_game_over():
+        if not self.over():
             self.board.push(self.bot.choose(self.board))
 
     def play(self, uci):
         m = chess.Move.from_uci(uci)
         piece = self.board.piece_at(m.from_square)
         if piece and piece.piece_type == chess.PAWN and chess.square_rank(m.to_square) in (0, 7):
-            m.promotion = chess.QUEEN
+            m.promotion = m.promotion or chess.QUEEN
         if self.board.turn != self.white or m not in self.board.legal_moves:
             raise ValueError(f"illegal move {uci}")
         self.board.push(m)
@@ -71,12 +80,12 @@ class Game:
 
     def view(self, sel=None):
         b = self.board
-        mine = b.turn == self.white and not b.is_game_over()
+        mine = b.turn == self.white and not self.over()
         legal = [m.uci() for m in b.legal_moves] if mine else []
         targets = chess.SquareSet(
             chess.parse_square(m[2:4]) for m in legal if sel and m[:2] == sel
         )
-        if b.is_game_over():
+        if self.over():
             status = f"Game over: {b.result(claim_draw=True)}"
         else:
             status = ("Check! " if b.is_check() else "") + ("Your move" if mine else "Bot to move")
@@ -88,7 +97,7 @@ class Game:
             "white": self.white,
             "legal": legal,
             "status": status,
-            "moves": chess.Board().variation_san(b.move_stack),
+            "moves": self.root.variation_san(b.move_stack),
             "state": vars(self.bot.state),
         }
 
@@ -121,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
         with LOCK:
             try:
                 if self.path == "/api/new":
-                    GAME = Game(int(body["elo"]), bool(body["white"]))
+                    GAME = Game(int(body["elo"]), bool(body["white"]), body.get("fen"))
                 elif self.path == "/api/move":
                     GAME.play(body["uci"])
                 else:
