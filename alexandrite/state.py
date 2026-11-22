@@ -36,20 +36,23 @@ class State:
     def observe(self, swing, eval_now, elo):
         """swing: how much better (+) or worse (-) the position is than the bot expected, in pawns."""
         r, g = reactivity(elo), _squash(swing)
+        c_prev = self.confidence
         # Wins lift confidence by less than losses crush it, and both scale with the room left,
         # so it neither pins at the cap nor ignores a hung queen.
-        if g >= 0:
-            self.confidence += 0.5 * g * (1 - self.confidence) * r
-        else:
-            self.confidence += 0.9 * g * (1 + self.confidence) * r
+        delta = (0.5 * g * (1 - self.confidence) * r) if g >= 0 else (0.9 * g * (1 + self.confidence) * r)
+        self.confidence += delta
         self.nervousness += (0.6 * -g if g < 0 else -0.15 * g) * r
         self.respect += -0.2 * g * r  # they blundered -> less respect, they hurt me -> more
         # U-shape: desperate when clearly behind, a little bold when clearly ahead
         self.risk += (0.15 if eval_now < -3 else 0.05 if eval_now > 6 else 0.0) * r
         for name, neutral in NEUTRAL.items():
-            v = getattr(self, name)
+            v = max(LOW[name], min(1.0, getattr(self, name)))
             v += (neutral - v) * DECAY
             setattr(self, name, max(LOW[name], min(1.0, v)))
+        if g > 0 and self.confidence < c_prev:
+            self.confidence = min(1.0, c_prev + delta * (1 - DECAY))
+        elif g < 0 and self.confidence > c_prev:
+            self.confidence = max(-1.0, c_prev + delta * (1 - DECAY))
 
 
 def bend(prof, weights, state, elo, names):

@@ -76,3 +76,29 @@ def test_hung_queen_crushes_high_confidence_but_a_win_does_not_pin_it():
     loss.observe(-5, 0, 1200)
     win.observe(5, 0, 1200)
     assert -loss.confidence > win.confidence  # losses sting more than wins please
+
+
+def test_confidence_never_moves_the_wrong_way_at_bounds():
+    low = State(confidence=-0.9)
+    low.observe(-9, -5, 1200)
+    assert low.confidence <= -0.9
+
+    high = State(confidence=0.9)
+    high.observe(9, 5, 1200)
+    assert high.confidence >= 0.9
+
+
+def test_values_do_not_stay_pinned_at_one():
+    s = State()
+    for _ in range(5):
+        s.observe(-15, -15, 1200)
+    assert s.nervousness <= 1.0
+    s.observe(0, 0, 1200)
+    assert s.nervousness < 1.0
+
+
+def test_quiet_normal_move_barely_changes_state():
+    s = State()
+    s.observe(0, 0, 1200)
+    assert abs(s.confidence - NEUTRAL["confidence"]) < 0.05
+    assert abs(s.nervousness - NEUTRAL["nervousness"]) < 0.05
