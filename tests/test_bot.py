@@ -36,32 +36,15 @@ def test_weak_bot_sometimes_does():
 
 
 def test_own_hung_piece_lowers_confidence_at_every_band_tested():
-    from alexandrite.tactics import hanging
-
-    cases = [
-        (400, 0, 10),
-        (800, 12, 12),
-        (1200, 20, 14),
-        (1600, 37, 12),
-    ]
-    for elo, seed, target_ply in cases:
-        b = chess.Board()
-        bot = Bot(elo, seed=seed)
-        for _ in range(target_ply):
-            if b.turn == chess.WHITE:
-                bot.choose(b)
-                b.push(bot.rng.choice(list(b.legal_moves)))
-            else:
-                b.push(bot.rng.choice(list(b.legal_moves)))
-        c_before = bot.state.confidence
-        blunder = bot.choose(b)
-        b.push(blunder)
-        h = hanging(b, chess.WHITE)
-        assert h, f"No hanging piece for Elo {elo}"
-        opp = [om for om in b.legal_moves if om.to_square in h and b.is_capture(om)][0]
-        b.push(opp)
+    # Kd7 is the only legal move and Rxh8 takes the knight, so every band hangs it, seen or not
+    for elo in (400, 800, 1200, 1600, 2400):
+        b = chess.Board("2K1r2N/8/1k6/8/8/8/6r1/8 w - - 0 1")
+        bot = Bot(elo, seed=0)
+        b.push(bot.choose(b))
+        b.push_uci("e8h8")
         bot.observe(b)
-        assert bot.state.confidence < c_before
+        assert bot.state.confidence < -0.2, elo
+        assert bot.state.nervousness > 0.3, elo
 
 
 def test_quiet_normal_move_barely_changes_bot_state():

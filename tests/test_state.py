@@ -52,7 +52,7 @@ def test_top_bands_barely_react():
 
 def test_bot_gets_confident_after_opponent_leaves_a_queen_hanging():
     bot = Bot(1200, seed=3)
-    bot.expected = -4  # it thought it was a rook against a queen
+    bot.expected = bot.before = -4  # it thought it was a rook against a queen
     bot.observe(chess.Board("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1"))  # but Rxd5 just wins the queen
     assert bot.state.confidence > 0.3
 

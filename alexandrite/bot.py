@@ -29,16 +29,23 @@ class Bot:
         self.emotions = emotions
         self.state = State()
         self.expected = None  # material the bot thought it would hold after its last move
+        self.before = None  # material before its last move
+        self.expected_horizon, self.expected_breadth = self.base.horizon, self.base.breadth
 
     def observe(self, board):
         """React to the opponent's move: how far is the position from what the bot expected?"""
         if self.expected is None or not self.emotions:
             return
-        h = getattr(self, "expected_horizon", self.base.horizon)
-        breadth = getattr(self, "expected_breadth", self.base.breadth)
+        h, breadth = self.expected_horizon, self.expected_breadth
         # same leaf parity as `expected` (searched h plies from the bot's own move), or the swing is biased
         now = outlook(board, max(0, h - 2), breadth, h >= 3)
-        self.state.observe(max(-15, min(15, now - self.expected)), max(-15, min(15, now)), self.elo)
+        swing = now - self.expected
+        # A loss the bot saw coming is no surprise, but it still stings: material actually lost
+        # over its move and the reply, with captures settled so an even trade does not count.
+        lost = outlook(board, 0, breadth, True) - self.before
+        if lost < 0:
+            swing = min(swing, lost)
+        self.state.observe(max(-15, min(15, swing)), max(-15, min(15, now)), self.elo)
 
     def choose(self, board):
         self.observe(board)
@@ -64,6 +71,7 @@ class Bot:
         top = max(vals)
         pick = rng.choices(moves, [math.exp(v - top) for v in vals])[0]
         self.expected = min(CAP, material(board) + lookahead(board, pick, prof.horizon, prof.breadth))
+        self.before = material(board)
         self.expected_horizon = prof.horizon
         self.expected_breadth = prof.breadth
         return pick
