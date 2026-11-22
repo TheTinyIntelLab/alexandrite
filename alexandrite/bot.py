@@ -34,9 +34,10 @@ class Bot:
         """React to the opponent's move: how far is the position from what the bot expected?"""
         if self.expected is None or not self.emotions:
             return
-        h = self.base.horizon
+        h = getattr(self, "expected_horizon", self.base.horizon)
+        breadth = getattr(self, "expected_breadth", self.base.breadth)
         # same leaf parity as `expected` (searched h plies from the bot's own move), or the swing is biased
-        now = outlook(board, h - 2 if h > 1 else 1, self.base.breadth, h >= 3)
+        now = outlook(board, max(0, h - 2), breadth, h >= 3)
         self.state.observe(max(-15, min(15, now - self.expected)), max(-15, min(15, now)), self.elo)
 
     def choose(self, board):
@@ -63,4 +64,6 @@ class Bot:
         top = max(vals)
         pick = rng.choices(moves, [math.exp(v - top) for v in vals])[0]
         self.expected = min(CAP, material(board) + lookahead(board, pick, prof.horizon, prof.breadth))
+        self.expected_horizon = prof.horizon
+        self.expected_breadth = prof.breadth
         return pick
