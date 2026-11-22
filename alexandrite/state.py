@@ -1,11 +1,12 @@
 """The state vector: confidence, nervousness, risk, respect.
 
-It moves with how good the opponent's moves look *to the bot* (its own horizon, not the truth),
-small for small swings, big for big ones. It then bends the bot's profile and move weights.
+It starts on a baseline set by how strong the opponent is, then moves with the game as the bot
+judges it (its own engine at its own depth, not the truth): small for small swings, big for big
+ones, and it drifts back to the baseline. It then bends the bot's profile and move weights.
 Every constant here is a starting guess to calibrate.
 """
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 NEUTRAL = {"confidence": 0.0, "nervousness": 0.2, "risk": 0.3, "respect": 0.5}
 LOW = {"confidence": -1.0, "nervousness": 0.0, "risk": 0.0, "respect": 0.0}
@@ -32,9 +33,32 @@ class State:
     nervousness: float = NEUTRAL["nervousness"]
     risk: float = NEUTRAL["risk"]
     respect: float = NEUTRAL["respect"]
+    base: dict = field(default_factory=lambda: dict(NEUTRAL), repr=False)  # what it drifts back to
+
+    @classmethod
+    def baseline(cls, elo, opponent_elo, rng):
+        """Facing someone stronger: less confident, more nervous, more respect. Weaker: the reverse.
+        Plus a small random wobble so no two games start exactly alike."""
+        gap = math.tanh((opponent_elo - elo) / 400)
+        wobble = 0.06 * reactivity(elo)
+        start = {
+            "confidence": -0.35 * gap,
+            "nervousness": NEUTRAL["nervousness"] + 0.25 * max(0.0, gap),
+            "risk": NEUTRAL["risk"],
+            "respect": NEUTRAL["respect"] + 0.3 * gap,
+        }
+        start = {k: max(LOW[k], min(1.0, v + rng.uniform(-wobble, wobble))) for k, v in start.items()}
+        return cls(**start, base=dict(start))
+
+    def judge(self, error, elo):
+        """error: pawns the opponent gave away with its last move, as the bot judged it.
+        Accurate moves earn respect slowly, blunders lose it fast."""
+        r = reactivity(elo)
+        self.respect += (0.05 if error < 0.3 else -0.3 * math.tanh(error / 3)) * r
+        self.respect = max(0.0, min(1.0, self.respect))
 
     def observe(self, swing, eval_now, elo):
-        """swing: how much better (+) or worse (-) the position is than the bot expected, in pawns."""
+        """swing: how much better (+) or worse (-) the position looks than before the bot's last move, in pawns."""
         r, g = reactivity(elo), _squash(swing)
         c_prev = self.confidence
         # Wins lift confidence by less than losses crush it, and both scale with the room left,
@@ -42,10 +66,10 @@ class State:
         delta = (0.5 * g * (1 - self.confidence) * r) if g >= 0 else (0.9 * g * (1 + self.confidence) * r)
         self.confidence += delta
         self.nervousness += (0.6 * -g if g < 0 else -0.15 * g) * r
-        self.respect += -0.2 * g * r  # they blundered -> less respect, they hurt me -> more
+        self.respect += 0.1 * max(0.0, -g) * r  # they hurt me -> a little more respect
         # U-shape: desperate when clearly behind, a little bold when clearly ahead
         self.risk += (0.15 if eval_now < -3 else 0.05 if eval_now > 6 else 0.0) * r
-        for name, neutral in NEUTRAL.items():
+        for name, neutral in self.base.items():
             v = max(LOW[name], min(1.0, getattr(self, name)))
             v += (neutral - v) * DECAY
             setattr(self, name, max(LOW[name], min(1.0, v)))

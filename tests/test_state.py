@@ -18,7 +18,22 @@ def test_big_swing_moves_the_state_far_more_than_a_small_one():
 def test_opponent_blunder_lifts_confidence_and_cuts_respect():
     s = State()
     s.observe(9, 5, 1200)
+    s.judge(9, 1200)
     assert s.confidence > 0 and s.respect < NEUTRAL["respect"] and s.nervousness < NEUTRAL["nervousness"]
+    accurate = State()
+    accurate.judge(0.0, 1200)
+    assert accurate.respect > NEUTRAL["respect"]
+
+
+def test_state_drifts_back_to_its_own_baseline():
+    import random
+    s = State.baseline(1200, 2000, random.Random(0))
+    start = s.nervousness
+    assert start > NEUTRAL["nervousness"]
+    s.observe(-9, -5, 1200)
+    for _ in range(60):
+        s.observe(0, 0, 1200)
+    assert abs(s.nervousness - start) < 0.02
 
 
 def test_being_hurt_raises_nervousness_and_respect():
@@ -52,14 +67,16 @@ def test_top_bands_barely_react():
 
 def test_bot_gets_confident_after_opponent_leaves_a_queen_hanging():
     bot = Bot(1200, seed=3)
-    bot.expected = bot.before = -4  # it thought it was a rook against a queen
-    bot.observe(chess.Board("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1"))  # but Rxd5 just wins the queen
-    assert bot.state.confidence > 0.3
+    bot.before = -4  # it thought it was a rook against a queen
+    b = chess.Board("k7/8/8/q7/8/8/8/3RK3 b - - 0 1")
+    b.push_uci("a5d5")  # but the queen steps onto the open file and Rxd5 just wins it
+    bot.observe(b)
+    assert bot.state.confidence > 0.3 and bot.state.respect < 0.4
 
 
 def test_bot_with_emotions_off_keeps_a_flat_state():
     bot = Bot(1200, seed=3, emotions=False)
-    bot.expected = -4
+    bot.before = -4
     bot.observe(chess.Board("k7/8/8/3q4/8/8/8/3RK3 w - - 0 1"))
     assert bot.state.confidence == 0
 

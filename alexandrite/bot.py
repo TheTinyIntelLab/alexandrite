@@ -1,20 +1,28 @@
-"""Pick a move: feature vector per candidate, weighted into a score, softmax pick.
+"""Pick a move the way a person of a given Elo would.
 
-The weights are fixed for now. The state vector (confidence, nervousness, ...) will replace them.
+The engine (engine.py) scores the candidate moves at the bot's depth. The state vector
+(confidence, nervousness, risk, respect) bends how deep and wide it looks, how careful it is,
+and how much it cares about tactics, sharpness and trades. A softmax then picks.
+After every player move the bot judges that move with the same engine, at its own depth
+and with its own band's noise, and the state moves with what it sees.
 """
 import math
 import random
 
+from . import engine
 from .features import NAMES, all_features
-from .foresight import lookahead, material, noticed, outlook, profile, salient
+from .foresight import noticed, profile, salient
 from .state import State, bend
 
+# The engine score already holds material and safety, so those two features weigh nothing by
+# default. The rest is personality on top of the engine, and the state bends it.
 WEIGHTS = dict(
-    material=1.0, safety=1.0, threat=0.3, tactic=1.0, king_safety=0.2,
-    activity=0.5, structure=0.2, sharpness=0.0, simplify=0.0,
+    material=0.0, safety=0.0, threat=0.15, tactic=0.5, king_safety=0.1,
+    activity=0.2, structure=0.1, sharpness=0.0, simplify=0.0,
 )
-DEEP = 6  # candidates that get the full lookahead
+DEEP = 6  # candidates that get the full look
 CAP = 50  # clamp so a found mate dominates without overflowing the softmax
+SECONDS = 1.5  # thinking time for the full look; it keeps the last depth it finished
 
 
 def score(vec, weights):
@@ -22,56 +30,53 @@ def score(vec, weights):
 
 
 class Bot:
-    def __init__(self, elo, seed=None, emotions=True):
+    def __init__(self, elo, seed=None, emotions=True, opponent_elo=None):
         self.elo = elo
         self.base = profile(elo)
         self.rng = random.Random(seed)
         self.emotions = emotions
-        self.state = State()
-        self.expected = None  # material the bot thought it would hold after its last move
-        self.before = None  # material before its last move
-        self.expected_horizon, self.expected_breadth = self.base.horizon, self.base.breadth
+        self.state = State.baseline(elo, opponent_elo, self.rng) if opponent_elo else State()
+        self.before = None  # how the position looked to the bot before its last move
+        # judging depth: low bands only settle captures, high bands look a couple of plies on
+        self.judge_plies = min(2, (self.base.horizon - 1) // 2)
+
+    def _noise(self):
+        return self.rng.gauss(0, 0.5 * self.base.temperature)  # low bands misjudge more
+
+    def look(self, board):
+        """How good the position looks to the bot (side to move), at its judging depth."""
+        return engine.position(board, self.judge_plies, self.base.breadth)
 
     def observe(self, board):
-        """React to the opponent's move: how far is the position from what the bot expected?"""
-        if self.expected is None or not self.emotions:
+        """Judge the player's last move and let the state react."""
+        if self.before is None or not self.emotions or not board.move_stack:
             return
-        h, breadth = self.expected_horizon, self.expected_breadth
-        # same leaf parity as `expected` (searched h plies from the bot's own move), or the swing is biased
-        now = outlook(board, max(0, h - 2), breadth, h >= 3)
-        swing = now - self.expected
-        # A loss the bot saw coming is no surprise, but it still stings: material actually lost
-        # over its move and the reply, with captures settled so an even trade does not count.
-        lost = outlook(board, 0, breadth, True) - self.before
-        if lost < 0:
-            swing = min(swing, lost)
+        now = self.look(board)
+        prev = board.copy()
+        last = prev.pop()
+        error = engine.judge(prev, last, 1 + self.judge_plies, self.base.breadth) + self._noise()
+        self.state.judge(max(0.0, error), self.elo)
+        # how the game went since the bot's last move: its own blunders and the player's both show here
+        swing = now - self.before + self._noise()
         self.state.observe(max(-15, min(15, swing)), max(-15, min(15, now)), self.elo)
 
     def choose(self, board):
         self.observe(board)
+        if not any(board.legal_moves):
+            return None
         prof, rng = self.base, self.rng
         weights = [WEIGHTS[n] for n in NAMES]
         if self.emotions:
             prof, weights = bend(prof, weights, self.state, self.elo, NAMES)
-        if rng.random() >= prof.safety_check:  # blind spot: skipped the "is it safe?" check
-            weights[NAMES.index("safety")] = 0.0
+        careful = rng.random() < prof.safety_check  # otherwise it skips "what can they do back?"
         feats = all_features(board, sees=lambda t: noticed(rng, prof, t))
         cands = salient(board, rng)[: prof.candidates]
-        scored = {m: score(feats[m], weights) for m in cands}
-        if prof.horizon > 1:
-            mat = NAMES.index("material")
-            deep = sorted(cands, key=scored.get, reverse=True)[:DEEP]
-            scored = {}
-            for m in deep:
-                f = list(feats[m])
-                f[mat] = lookahead(board, m, prof.horizon, prof.breadth)
-                scored[m] = score(f, weights)
-        moves = list(scored)
-        vals = [max(-CAP, min(CAP, scored[m])) / prof.temperature for m in moves]
+        glance = engine.scores(board, cands, 1, settle=False)
+        deep = sorted(cands, key=lambda m: glance[m] + score(feats[m], weights), reverse=True)[:DEEP]
+        plies = prof.horizon if careful else 1
+        seen = engine.scores(board, deep, plies, prof.breadth, careful and prof.horizon >= 3, SECONDS)
+        vals = [max(-CAP, min(CAP, seen[m] + score(feats[m], weights))) / prof.temperature for m in deep]
         top = max(vals)
-        pick = rng.choices(moves, [math.exp(v - top) for v in vals])[0]
-        self.expected = min(CAP, material(board) + lookahead(board, pick, prof.horizon, prof.breadth))
-        self.before = material(board)
-        self.expected_horizon = prof.horizon
-        self.expected_breadth = prof.breadth
+        pick = rng.choices(deep, [math.exp(v - top) for v in vals])[0]
+        self.before = self.look(board)
         return pick

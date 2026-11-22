@@ -1,7 +1,8 @@
 import chess
 
 from alexandrite.bot import Bot
-from alexandrite.foresight import lookahead, profile
+from alexandrite import engine
+from alexandrite.foresight import profile
 
 
 def test_profile_grows_with_elo():
@@ -13,8 +14,8 @@ def test_profile_grows_with_elo():
 def test_depth_one_misses_the_recapture():
     b = chess.Board("4k3/8/2p5/3p4/8/8/3Q4/4K3 w - - 0 1")
     m = chess.Move.from_uci("d2d5")  # queen takes a pawn defended by c6
-    assert lookahead(b, m, 1, 5) == 1
-    assert lookahead(b, m, 2, 5) < 0
+    assert engine.scores(b, [m], 1, settle=False)[m] > engine.evaluate(b)  # the glance: a free pawn
+    assert engine.scores(b, [m], 2, 5)[m] < engine.evaluate(b) - 7  # one ply more: the queen is lost
 
 
 def test_every_level_finds_mate_in_one():
@@ -36,24 +37,37 @@ def test_weak_bot_sometimes_does():
 
 
 def test_own_hung_piece_lowers_confidence_at_every_band_tested():
-    # Kd7 is the only legal move and Rxh8 takes the knight, so every band hangs it, seen or not
-    for elo in (400, 800, 1200, 1600, 2400):
-        b = chess.Board("2K1r2N/8/1k6/8/8/8/6r1/8 w - - 0 1")
-        bot = Bot(elo, seed=0)
-        b.push(bot.choose(b))
-        b.push_uci("e8h8")
+    # Qxd5 grabs a pawn but c6xd5 takes the queen. Careless bots play it; when they do, it must sting.
+    fen, bad = "4k3/8/2p5/3p4/8/8/3Q4/4K3 w - - 0 1", chess.Move.from_uci("d2d5")
+    for elo in (400, 800, 1200, 1600):
+        for seed in range(400):
+            b, bot = chess.Board(fen), Bot(elo, seed=seed)
+            if bot.choose(b) == bad:
+                break
+        else:
+            raise AssertionError(f"{elo} never blundered in 400 games")
+        before = bot.state.confidence
+        b.push(bad)
+        b.push_uci("c6d5")
         bot.observe(b)
-        assert bot.state.confidence < -0.2, elo
-        assert bot.state.nervousness > 0.3, elo
+        assert bot.state.confidence < before - 0.3 and bot.state.nervousness > 0.4, elo
 
 
-def test_quiet_normal_move_barely_changes_bot_state():
-    bot = Bot(1200, seed=1)
-    b = chess.Board()
-    m = bot.choose(b)
-    b.push(m)
-    b.push(chess.Move.from_uci("e7e5") if m != chess.Move.from_uci("e2e4") else chess.Move.from_uci("e7e6"))
-    c_before = bot.state.confidence
-    bot.observe(b)
-    assert abs(bot.state.confidence - c_before) < 0.05
-    assert abs(bot.state.nervousness - 0.2) < 0.05
+def test_sound_reply_barely_changes_bot_state():
+    for seed in range(5):
+        bot, b = Bot(1200, seed=seed), chess.Board()
+        b.push(bot.choose(b))
+        b.push_uci("g8f6")
+        bot.observe(b)
+        assert abs(bot.state.confidence) < 0.15 and abs(bot.state.nervousness - 0.2) < 0.1
+
+
+def test_opponent_strength_sets_the_starting_mood():
+    weak, strong = Bot(1200, seed=1, opponent_elo=600).state, Bot(1200, seed=1, opponent_elo=2200).state
+    assert strong.respect > weak.respect and strong.nervousness > weak.nervousness
+    assert strong.confidence < 0 < weak.confidence
+    assert Bot(1200, seed=1).state.respect == 0.5  # unknown opponent: neutral
+
+
+def test_band_without_moves_returns_none():
+    assert Bot(400).choose(chess.Board("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")) is None

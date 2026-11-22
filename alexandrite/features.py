@@ -63,7 +63,6 @@ def all_features(board, sees=lambda tactic: True):
     me = board.turn
     tacs = tactics_by_move(board)
     hang_me = _hang_value(board, me)
-    hang_opp = _hang_value(board, not me)
     base = {fn: _diff(fn, board, me) for fn in (_king_safety, _activity, _structure)}
     out = {}
     for m in list(board.legal_moves):
@@ -78,7 +77,7 @@ def all_features(board, sees=lambda tactic: True):
         out[m] = [
             cap_val + promo,
             hang_me - _hang_value(board, me),
-            _hang_value(board, not me) - hang_opp + (1 if check else 0),
+            _hang_value(board, not me) + (1 if check else 0),  # threats left standing after the move
             seen,
             _diff(_king_safety, board, me) - base[_king_safety],
             _diff(_activity, board, me) - base[_activity],
