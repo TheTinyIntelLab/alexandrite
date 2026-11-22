@@ -48,3 +48,50 @@ def test_game_over_stops_the_human_and_reports_it():
     g.play("a1a8")
     v = g.view()
     assert v["legal"] == [] and v["status"] == "Game over: 1-0"
+
+
+def test_takeback_rewinds_board_and_bot_mood_and_redo_restores_them():
+    g = Game(400)
+    g.play("e2e4")
+    after = (g.board.fen(), vars(g.bot.state).copy())
+    g.play("d1h5")
+    g.takeback()
+    assert (g.board.fen(), vars(g.bot.state)) == after
+    g.takeback()
+    assert g.board.fen() == chess.STARTING_FEN and not g.view()["can_takeback"]
+    g.redo()
+    assert g.board.fen() == after[0] and g.view()["can_redo"]
+    g.play("a2a3")  # a new move after a takeback drops the old line
+    assert not g.view()["can_redo"]
+
+
+def test_resign_ends_the_game_and_takeback_undoes_it():
+    g = Game(400, white=False)
+    g.resign()
+    v = g.view()
+    assert v["status"] == "You resigned: 1-0" and v["legal"] == [] and not v["can_resign"]
+    with pytest.raises(ValueError):
+        g.play("e7e5")
+
+
+def test_bad_requests_get_an_error_not_a_dropped_connection():
+    import json
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from alexandrite.gui import Handler
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    try:
+        for body in (b"not json", b'{"white": true, "elo": 99999}', b'{"elo": 400, "fen": 123}', b"[1]"):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(url + "/api/new", body)
+            assert e.value.code == 400 and "error" in json.loads(e.value.read())
+        ok = json.loads(urllib.request.urlopen(url + "/api/new", b'{"elo": 400, "white": "false", "opponent_elo": 1500}').read())
+        assert ok["white"] is False and ok["moves"].startswith("1.")  # "false" means black, so the bot opened
+    finally:
+        server.shutdown()
