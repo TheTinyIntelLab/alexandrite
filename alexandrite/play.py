@@ -12,18 +12,23 @@ from .bot import Bot
 
 
 def uci_loop(inp=sys.stdin, out=sys.stdout):
-    board, elo, bot = chess.Board(), 1200, None
+    board, elo, opp, bot = chess.Board(), 1200, None, None
     for line in inp:
         t = line.split()
         if not t:
             continue
         if t[0] == "uci":
             print("id name alexandrite", "id author TheTinyIntelLab",
-                  "option name UCI_Elo type spin default 1200 min 100 max 3000", "uciok", sep="\n", file=out)
+                  "option name UCI_Elo type spin default 1200 min 100 max 3000",
+                  "option name UCI_Opponent type string default none", "uciok", sep="\n", file=out)
         elif t[0] == "isready":
             print("readyok", file=out)
         elif t[0] == "setoption" and "UCI_Elo" in t:
             elo, bot = int(t[-1]), None
+        elif t[0] == "setoption" and "UCI_Opponent" in t:
+            # standard form: value <title> <elo or none> <computer|human> <name>
+            v = t[t.index("value") + 1 :] if "value" in t else []
+            opp, bot = (int(v[1]) if len(v) > 1 and v[1].isdigit() else None), None
         elif t[0] == "ucinewgame":
             board, bot = chess.Board(), None
         elif t[0] == "position":
@@ -32,8 +37,9 @@ def uci_loop(inp=sys.stdin, out=sys.stdout):
             for m in t[i + 1 :]:
                 board.push_uci(m)
         elif t[0] == "go":
-            bot = bot or Bot(elo)  # kept across moves so its state carries through the game
-            print("bestmove", bot.choose(board).uci(), file=out)
+            bot = bot or Bot(elo, opponent_elo=opp)  # kept across moves so its state carries through the game
+            m = bot.choose(board)
+            print("bestmove", m.uci() if m else "0000", file=out)
         elif t[0] == "quit":
             break
         out.flush()

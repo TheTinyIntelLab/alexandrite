@@ -18,3 +18,10 @@ def test_uci_returns_a_legal_move():
 
 def test_stronger_band_beats_a_random_mover():
     assert match(800, 0, 4) >= 0.75
+
+
+def test_uci_takes_the_opponent_rating_and_survives_a_finished_game():
+    out = io.StringIO()
+    uci_loop(io.StringIO("setoption name UCI_Opponent value GM 2500 human Bob\n"
+                         "position fen 7k/5Q2/6K1/8/8/8/8/8 b - - 0 1\ngo\nquit\n"), out)
+    assert "bestmove 0000" in out.getvalue()
