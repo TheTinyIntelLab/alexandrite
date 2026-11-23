@@ -102,11 +102,14 @@ def test_monotonic_clamping():
         1200: (3, 5, 0.40, 0.88, 18, 0.45),
     }
     clamped, notes = clamp_monotonic(profiles, tuned_bands=[400])
-    # Band 400 should be clamped to band 800's values
-    assert clamped[400][0] == 2
-    assert clamped[400][3] == 0.75
-    assert clamped[400][5] == 0.7
+    # 400 came from data, so it stays; the untuned 800 moves up to stay at least as strong
+    assert clamped[400] == profiles[400]
+    assert clamped[800][0] == 3 and clamped[800][3] == 0.90 and clamped[800][5] == 0.5
+    assert clamped[1200][3] == 0.90  # and 1200 above it, so strength still rises with Elo
     assert len(notes) > 0
+    # Two tuned bands that disagree: the higher one is raised to the lower one
+    clamped, _ = clamp_monotonic(profiles, tuned_bands=[400, 800])
+    assert clamped[800][3] == 0.90
 
 
 def test_rewrite_profile(tmp_path):
@@ -148,6 +151,6 @@ def test_coordinate_search(monkeypatch):
     best_prof, best_stats, before_stats = coordinate_search(
         [("fen", "m", 400)], 400, start_prof, 0.0, 0.0, None, None, {}, max_rounds=6
     )
-    assert best_prof[0] == 3
+    assert best_prof[0] == 2  # the best is 3 plies, but horizon may only move one ply from its start
     assert abs(best_prof[3] - 0.85) < 0.01
     assert abs(best_prof[5] - 0.59) < 0.01

@@ -114,8 +114,12 @@ def coordinate_search(pos_list, band, orig_prof, h_loss, h_blund, pool, judge, c
             stats[prof] = score_moves(judge, pos_list, moves, cache)
         return stats[prof]
 
+    # Horizon is the band's character (what it can see coming), so it may move one ply from its
+    # starting value but not drift. Left free, band 100 drifted to 5 plies and the monotonic clamp
+    # then dragged every band up to 5, making them all look the same.
+    h0 = orig_prof[0]
     steps = (
-        (0, lambda h: [max(1, min(8, h + d)) for d in (-1, 0, 1)]),
+        (0, lambda h: [max(1, h0 - 1, min(h0 + 1, h + d)) for d in (-1, 0, 1)]),
         (3, lambda sc: [round(max(0.10, min(1.00, sc + d)), 2) for d in (-0.15, 0.0, 0.15)]),
         (5, lambda temp: [round(max(0.05, min(2.50, temp * f)), 2) for f in (0.7, 1.0, 1.3)]),
     )
@@ -171,10 +175,14 @@ def clamp_monotonic(profiles, tuned_bands):
     out = {k: list(v) for k, v in profiles.items()}
     notes = []
     rules = ((0, "horizon", 1), (3, "safety_check", 1), (5, "temperature", -1))
-    for direction, indices in ((1, range(1, len(keys))), (-1, range(len(keys) - 2, -1, -1))):
+    # Data beats guesses: an untuned band above a tuned one moves up to stay at least as strong,
+    # instead of capping the tuned band below what the human games asked for.
+    passes = ((1, True), (1, False), (-1, True))
+    for direction, from_data in passes:
+        indices = range(1, len(keys)) if direction == 1 else range(len(keys) - 2, -1, -1)
         for i in indices:
             band, ref = keys[i], keys[i - direction]
-            if band not in tuned_bands:
+            if (band in tuned_bands) != from_data:
                 continue
             for idx, name, order in rules:
                 cur, ref_val = out[band][idx], out[ref][idx]
@@ -248,8 +256,9 @@ def run_tuning(jsonl_files, positions_limit=None, apply=False, depth=10, min_pos
     print("\n" + table + "\n")
     TUNING_MD.write_text("# Elo Band Tuning\n\n" + table + "\n", encoding="utf-8")
     if apply:
-        rewrite_profile(FORESIGHT_FILE, {b: profiles[b] for b in active})
-        print(f"Applied tuned profiles for bands {sorted(active)} to {FORESIGHT_FILE}")
+        changed = {b: p for b, p in profiles.items() if p != PROFILE[b]}  # tuned, interpolated or clamped
+        rewrite_profile(FORESIGHT_FILE, changed)
+        print(f"Applied profiles for bands {sorted(changed)} to {FORESIGHT_FILE}")
     print(f"Tuning run finished in {time.time() - t0:.1f}s")
     return [rows[b] for b in tune_bands]
 
