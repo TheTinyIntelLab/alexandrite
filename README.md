@@ -1,5 +1,4 @@
 <div align="center">
-  <img src="images/logo.svg" width="160" alt="Alexandrite logo" />
   <h1>Alexandrite</h1>
   <p>A human-like chess engine that acts on emotion vectors</p>
 </div>
@@ -103,7 +102,7 @@ Band labels aren't real Elo yet. The Stockfish anchor games in `calibrate.py` ne
 - `alexandrite/`: the engine, the vectors, the browser game, UCI, band matches and calibration.
 - `tests/`: the test suite, run with `uv run pytest`.
 - `matches/`: PGNs and the results table from the latest band matches.
-- `images/`: the logo, badges and the overview diagram.
+- `images/`: the badges and the overview diagram.
 
 ## License
 
