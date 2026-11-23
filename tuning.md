@@ -1,7 +1,7 @@
 # Elo Band Tuning
 
 Measured with `python -m alexandrite.tune` on the user's 450 chess.com games and 40,535 classical GM games fetched through Citrine (`--source pgn chesscom`, 300 positions per band, Stockfish depth 10 as referee).
-**Not applied.** At 2000 and up the bot loses about 10% win chance per move whatever the settings, against 1 to 2% for GMs, so the search pushed every band toward the same profile and the band order broke in self-play (1600 scored 0.75 against 1200). The engine's own strength is the limit, not these settings. The PROFILE in foresight.py keeps its earlier values until the engine gets stronger.
+**Not applied.** At 2000 and up the bot loses about 10% win chance per move whatever the settings, against 1 to 2% for GMs, so the search pushed every band toward the same profile and the band order broke in self-play (1600 scored only 0.25 against 1200). The engine's own strength is the limit, not these settings. The PROFILE in foresight.py keeps its earlier values until the engine gets stronger.
 
 | Band | Positions | Human Loss | Human Blunder | Bot Before Loss | Bot Before Blunder | Bot After Loss | Bot After Blunder | Chosen Profile (h, br, rec, sc, cand, temp) |
 | ---: | --------: | ---------: | ------------: | --------------: | -----------------: | -------------: | ----------------: | :------------------------------------------- |
