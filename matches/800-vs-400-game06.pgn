@@ -1,0 +1,12 @@
+[Event "alexandrite band match"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "6"]
+[White "alexandrite 400"]
+[Black "alexandrite 800"]
+[Result "0-1"]
+[WhiteElo "400"]
+[BlackElo "800"]
+[Termination "checkmate"]
+
+1. g4 { conf -0.25 nerv 0.42 risk 0.34 resp 0.78 } 1... d5 { conf +0.26 nerv 0.25 risk 0.30 resp 0.32 } 2. h3 { conf -0.38 nerv 0.53 risk 0.34 resp 0.77 } 2... Be6 { conf +0.28 nerv 0.24 risk 0.30 resp 0.36 } 3. Nc3 { conf -0.42 nerv 0.58 risk 0.34 resp 0.74 } 3... d4 { conf +0.33 nerv 0.22 risk 0.30 resp 0.33 } 4. Nb5 { conf -0.39 nerv 0.56 risk 0.34 resp 0.79 } 4... Bd5 { conf +0.21 nerv 0.28 risk 0.30 resp 0.38 } 5. b3 { conf -0.88 nerv 1.00 risk 0.34 resp 0.83 } 5... Bxh1 { conf +0.53 nerv 0.16 risk 0.30 resp 0.13 } 6. Nxd4 { conf -0.88 nerv 1.00 risk 0.46 resp 0.86 } 6... Qxd4 { conf +0.61 nerv 0.09 risk 0.35 resp 0.05 } 7. Bg2 { conf -0.89 nerv 1.00 risk 0.57 resp 0.79 } 7... Bxg2 { conf +0.70 nerv 0.04 risk 0.38 resp 0.05 } 8. Rb1 { conf -0.79 nerv 0.91 risk 0.66 resp 0.83 } 8... b5 { conf +0.61 nerv 0.08 risk 0.41 resp 0.13 } 9. Rb2 { conf -0.82 nerv 0.91 risk 0.74 resp 0.88 } 9... Na6 { conf +0.54 nerv 0.11 risk 0.44 resp 0.20 } 10. a3 { conf -0.84 nerv 0.91 risk 0.81 resp 0.84 } 10... Nf6 { conf +0.40 nerv 0.18 risk 0.46 resp 0.27 } 11. f3 { conf -0.99 nerv 1.00 risk 0.86 resp 0.91 } 11... Qxg1# { conf +0.63 nerv 0.06 risk 0.48 resp 0.05 } 0-1

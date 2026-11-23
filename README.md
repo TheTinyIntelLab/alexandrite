@@ -40,7 +40,8 @@ The browser game has takeback and redo (the bot's mood rewinds with the board), 
 
 ## Where it stands
 
-- Strength order holds in self-play: 800 beats 400 (0.85) and 1200 beats 800 (0.85), 20 games each. 1600 beats 1200 (0.70, 20 games). 2000 does not separate from 1600 yet (0.45, 10 games): its 1.5 s time cap cuts the deeper search short, so the top bands are the next thing to tune.
+- Band matches (`python -m alexandrite.match 100 400 800 1200 1600 2000 --games 10`) save every game as a PGN in `matches/`, with the bot's mood after each move in the move comments. `matches/results.md` lists who won every game. Latest run, 10 games per pairing: 400 vs 100 scored 0.50, 800 vs 400 0.65, 1200 vs 800 0.90, 1600 vs 1200 0.75, 2000 vs 1600 0.75. From 1200 up the order holds. The two lowest bands mostly trade everything off and then draw, since they can't mate with what's left.
+- The bot judges its own moves with the same engine it uses on the player's. A blunder stings the moment it plays it, so the player's next move (often just taking the piece) no longer drags confidence down.
 - Thinking time per move is under 0.1 s up to 1600 and capped near 1.5 s at the top bands.
 - Band labels are not real Elo yet. The Stockfish anchor games in `calibrate.py` need a rerun with the new engine and at least 40 games per band.
 - The bot will not reach grandmaster strength in Python. The top bands need a faster core (or a transposition table and repetition checks, which the search skips for now).
