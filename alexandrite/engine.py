@@ -35,17 +35,12 @@ PASSED_MG = [0.0, 0.0, 0.10, 0.15, 0.25, 0.45, 0.70, 0.0]
 PASSED_EG = [0.0, 0.0, 0.15, 0.25, 0.40, 0.75, 1.20, 0.0]
 
 
-def _place(board, sq, p, phase, eg=None):
-    """Small bonus for where a piece stands, its mobility, and pawn structure."""
+def _place(board, sq, p, mg, eg):
+    """Small bonus for where a piece stands, its mobility, and passed pawns.
+    mg and eg (summing to 1) say how much of a middlegame or an endgame this is."""
     t, f = p.piece_type, chess.square_file(sq)
     rank = chess.square_rank(sq) if p.color else 7 - chess.square_rank(sq)  # 0 = own back rank
     c = _centre(sq)
-    if eg is None:
-        eg = 1.0 if phase is True else (0.0 if phase is False else 1.0 - float(phase))
-        mg = 1.0 - eg
-    else:
-        mg = phase
-
     if t == chess.PAWN:
         score = 0.04 * rank + 0.06 * rank * eg + (0.15 if f in (3, 4) and rank in (3, 4) else 0)
         opp_pawns = board.pieces_mask(chess.PAWN, not p.color)
@@ -106,11 +101,9 @@ def _pawn_structure(board, color):
 def evaluate(board):
     """Static score in pawns for the side to move. Mate and stalemate are left to the search."""
     pieces = board.piece_map()
-    phase = min(24, chess.popcount(board.pieces_mask(chess.KNIGHT, chess.WHITE) | board.pieces_mask(chess.KNIGHT, chess.BLACK))
-                  + chess.popcount(board.pieces_mask(chess.BISHOP, chess.WHITE) | board.pieces_mask(chess.BISHOP, chess.BLACK))
-                  + 2 * chess.popcount(board.pieces_mask(chess.ROOK, chess.WHITE) | board.pieces_mask(chess.ROOK, chess.BLACK))
-                  + 4 * chess.popcount(board.pieces_mask(chess.QUEEN, chess.WHITE) | board.pieces_mask(chess.QUEEN, chess.BLACK))) / 24
-    mg = phase
+    # 24 = all minors, rooks and queens still on; 0 = bare kings and pawns
+    mg = min(24, chess.popcount(board.knights | board.bishops) + 2 * chess.popcount(board.rooks)
+             + 4 * chess.popcount(board.queens)) / 24
     eg = 1.0 - mg
 
     score = 0.0
@@ -209,6 +202,8 @@ class Search:
         """Score of `board` for the side to move after `depth` plies."""
         self._tick()
         if depth <= 0:
+            if not any(board.generate_legal_moves()):  # a leaf can still be mate or stalemate
+                return -MATE if board.is_check() else 0.0
             return self.quiesce(board, alpha, beta) if self.settle else evaluate(board)
         if board.is_insufficient_material() or board.halfmove_clock >= 100:
             return 0.0

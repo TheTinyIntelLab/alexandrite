@@ -84,3 +84,12 @@ def test_evaluate_symmetry():
         b = chess.Board(fen)
         assert abs(engine.evaluate(b) - engine.evaluate(b.mirror())) < 1e-6
 
+
+
+def test_leaves_see_mate_and_stalemate():
+    b = chess.Board("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1")
+    s = engine.scores(b, list(b.legal_moves), 1, settle=False)
+    assert max(s, key=s.get) == chess.Move.from_uci("a1a8")  # even a careless glance sees mate in one
+    b = chess.Board("7k/8/6Q1/8/8/8/8/6K1 w - - 0 1")
+    stalemate = chess.Move.from_uci("g6f7")
+    assert engine.scores(b, [stalemate], 1)[stalemate] == 0.0  # not a winning queen
