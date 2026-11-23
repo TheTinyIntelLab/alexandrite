@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" width="900" height="260" role="img" aria-label="The engine scores moves, the vectors bend that score, and a softmax picks. Every move, the player's and the bot's own, is judged and fed back into the vectors.">
+  <title>How alexandrite picks a move</title>
+  <rect width="900" height="260" rx="12" fill="#ffffff"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <g font-family="Verdana,DejaVu Sans,sans-serif" font-size="14" text-anchor="middle" fill="#222">
+    <rect x="20" y="40" width="150" height="64" rx="8" fill="#eef1fe" stroke="#536af5"/>
+    <text x="95" y="68">Position</text><text x="95" y="88" font-size="12" fill="#555">board to move</text>
+    <rect x="220" y="40" width="170" height="64" rx="8" fill="#eef1fe" stroke="#536af5"/>
+    <text x="305" y="68">Engine</text><text x="305" y="88" font-size="12" fill="#555">eval + alpha-beta</text>
+    <rect x="440" y="40" width="190" height="64" rx="8" fill="#f3ecf8" stroke="#7b3fa0"/>
+    <text x="535" y="68">Vectors bend it</text><text x="535" y="88" font-size="12" fill="#555">depth, care, weights</text>
+    <rect x="680" y="40" width="200" height="64" rx="8" fill="#e8f5f0" stroke="#1f8a70"/>
+    <text x="780" y="68">Softmax pick</text><text x="780" y="88" font-size="12" fill="#555">temperature by Elo</text>
+    <rect x="300" y="170" width="300" height="64" rx="8" fill="#fff7e6" stroke="#c98a12"/>
+    <text x="450" y="198">Judge every move</text><text x="450" y="218" font-size="12" fill="#555">same engine, band's depth and noise</text>
+  </g>
+  <g stroke="#555" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M170 72H218"/><path d="M390 72H438"/><path d="M630 72H678"/>
+    <path d="M780 104V202H602"/>
+    <path d="M300 202H200V140H500V106"/><path d="M110 225H298"/>
+  </g>
+  <g font-family="Verdana,DejaVu Sans,sans-serif" font-size="12" fill="#555">
+    <text x="790" y="160">bot's move</text>
+    <text x="210" y="160">updates confidence, nerves, risk, respect</text>
+    <text x="110" y="217">player's move</text>
+  </g>
+</svg>
