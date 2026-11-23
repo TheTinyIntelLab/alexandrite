@@ -93,6 +93,8 @@ Latest band matches, 10 games per pairing with colours alternating. Every game i
 
 The vectors react to what actually happened. After the blunder fix, sharp confidence drops (more than 0.15) on player moves that gave away less than half a pawn went to 0 in 126 moves at 1200 and 0 in 158 at 1600. The few left at 400 are the bot noticing a threat it had missed. Thinking time is under 0.1 s per move up to 1600 and capped near 1.5 s at the top bands.
 
+`alexandrite/fetch.py` pulls games through the [Citrine](https://github.com/RomanticTinkerer/citrine) API (Lichess GM accounts, plus PGN Mentor collections of Kasparov, Anand, Carlsen, Karpov, Fischer, Tal, Nakamura, Caruana, Ding, Gukesh and Morphy), and `alexandrite/tune.py` compares the bot with those players on the same positions, using Stockfish only as the referee. The latest measurement is in [tuning.md](tuning.md): from 100 to 800 the bot can match real players, but from 2000 up it gives away about 10% win chance per move against 1 to 2% for GMs, so the top bands need a stronger engine before tuning can help.
+
 ## Limitations
 
 Band labels aren't real Elo yet. The Stockfish anchor games in `calibrate.py` need a rerun with the new engine and at least 40 games per band. The search has no transposition table or repetition check, so the top bands are slow and low bands sometimes shuffle into threefold repetition. A Python engine won't reach grandmaster strength, and the browser game holds one shared game for every open tab.
