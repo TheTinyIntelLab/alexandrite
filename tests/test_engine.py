@@ -27,3 +27,60 @@ def test_a_timed_out_search_leaves_the_board_alone():
     fen = b.fen()
     engine.scores(b, list(b.legal_moves), 8, seconds=0.01)
     assert b.fen() == fen and not b.move_stack
+
+
+def test_repetition_scores_zero():
+    b = chess.Board("7k/8/8/8/8/8/R7/4K3 w - - 0 1")
+    b.push_san("Ra3")
+    b.push_san("Kh7")
+    b.push_san("Ra2")
+    b.push_san("Kh8")
+    s = engine.scores(b, list(b.legal_moves), 2)
+    rep = chess.Move.from_uci("a2a3")
+    other = chess.Move.from_uci("e1f2")
+    assert s[rep] == 0.0
+    assert s[other] > 4.0
+
+
+def test_transposition_table_preserves_best_moves():
+    positions = [
+        chess.Board("6k1/5ppp/8/8/8/8/1Q6/1R4K1 w - - 0 1"),
+        chess.Board("4k3/8/2p5/3p4/8/8/3Q4/4K3 w - - 0 1"),
+        chess.Board("8/4P3/8/8/8/8/k7/4K3 w - - 0 1"),
+    ]
+    for b in positions:
+        moves = list(b.legal_moves)
+        s_tt = engine.scores(b, moves, 3, use_tt=True)
+        s_nott = engine.scores(b, moves, 3, use_tt=False)
+        assert max(s_tt, key=s_tt.get) == max(s_nott, key=s_nott.get)
+
+
+def test_passed_pawn_scores_higher_on_6th_than_3rd():
+    b_6th = chess.Board("8/8/4P3/8/8/8/k7/4K3 w - - 0 1")
+    b_3rd = chess.Board("8/8/8/8/8/4P3/k7/4K3 w - - 0 1")
+    assert engine.evaluate(b_6th) > engine.evaluate(b_3rd)
+
+
+def test_doubled_pawn_scores_lower():
+    b_normal = chess.Board("4k3/8/8/8/8/5P2/6PP/4K3 w - - 0 1")
+    b_doubled = chess.Board("4k3/8/8/8/8/5P2/5P1P/4K3 w - - 0 1")
+    assert engine.evaluate(b_doubled) < engine.evaluate(b_normal)
+
+
+def test_shielded_king_scores_higher_than_exposed():
+    b_shielded = chess.Board("r2q1rk1/5ppp/8/8/8/8/5PPP/R2Q1RK1 w - - 0 1")
+    b_exposed = chess.Board("r2q1rk1/5ppp/8/8/8/8/PPP5/R2Q1RK1 w - - 0 1")
+    assert engine.evaluate(b_shielded) > engine.evaluate(b_exposed)
+
+
+def test_evaluate_symmetry():
+    fens = [
+        chess.STARTING_FEN,
+        "r1bqkb1r/pppp1ppp/2n5/4p3/2B1n3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 0 5",
+        "r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N2NP1/PP3PBP/R1BQ1RK1 w - - 0 9",
+        "8/5pk1/4p1p1/8/3P4/4K3/8/8 w - - 0 40",
+    ]
+    for fen in fens:
+        b = chess.Board(fen)
+        assert abs(engine.evaluate(b) - engine.evaluate(b.mirror())) < 1e-6
+
