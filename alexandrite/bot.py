@@ -20,7 +20,7 @@ WEIGHTS = dict(
     material=0.0, safety=0.0, threat=0.15, tactic=0.5, king_safety=0.1,
     activity=0.2, structure=0.1, sharpness=0.0, simplify=0.0,
 )
-DEEP = 6  # candidates that get the full look
+DEEP = 6  # candidates that get the full look at 1200 and below
 CAP = 50  # clamp so a found mate dominates without overflowing the softmax
 SECONDS = 1.5  # thinking time for the full look; it keeps the last depth it finished
 
@@ -72,10 +72,15 @@ class Bot:
         careful = rng.random() < prof.safety_check  # otherwise it skips "what can they do back?"
         feats = all_features(board, sees=lambda t: noticed(rng, prof, t))
         cands = salient(board, rng)[: prof.candidates]
-        glance = engine.scores(board, cands, 1, settle=False)
-        deep = sorted(cands, key=lambda m: glance[m] + score(feats[m], weights), reverse=True)[:DEEP]
+        settle = careful and prof.horizon >= 3
+        # The glance settles captures whenever the full look does: an unsettled glance loves grabbing
+        # defended pieces and threw good moves out before the full look ever saw them.
+        glance = engine.scores(board, cands, 1, settle=settle)
+        # Weak players shortlist a few moves; from 1200 up the shortlist grows to every candidate at 2000.
+        keep = DEEP + round((len(cands) - DEEP) * min(1.0, max(0.0, (self.elo - 1200) / 800)))
+        deep = sorted(cands, key=lambda m: glance[m] + score(feats[m], weights), reverse=True)[:max(DEEP, keep)]
         plies = prof.horizon if careful else 1
-        seen = engine.scores(board, deep, plies, prof.breadth, careful and prof.horizon >= 3, SECONDS)
+        seen = engine.scores(board, deep, plies, prof.breadth, settle, SECONDS)
         vals = [max(-CAP, min(CAP, seen[m] + score(feats[m], weights))) / prof.temperature for m in deep]
         top = max(vals)
         pick = rng.choices(deep, [math.exp(v - top) for v in vals])[0]
