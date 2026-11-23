@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import chess
 
 from alexandrite.bot import Bot
@@ -38,11 +40,13 @@ def test_weak_bot_sometimes_does():
 
 def test_own_hung_piece_lowers_confidence_at_every_band_tested():
     # Qxd5 grabs a pawn but c6xd5 takes the queen. Careless bots play it; when they do, it must sting
-    # right away, and the player's obvious recapture must not sting a second time.
+    # right away, and the player's obvious recapture must not sting a second time. The tuned bands
+    # rarely skip the safety check, so the test turns it off to get the blunder.
     fen, bad = "4k3/8/2p5/3p4/8/8/3Q4/4K3 w - - 0 1", chess.Move.from_uci("d2d5")
     for elo in (400, 800, 1200, 1600):
         for seed in range(400):
             b, bot = chess.Board(fen), Bot(elo, seed=seed)
+            bot.base = replace(bot.base, safety_check=0.0)
             if bot.choose(b) == bad:
                 break
         else:
