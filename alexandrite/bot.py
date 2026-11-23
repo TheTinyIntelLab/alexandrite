@@ -36,7 +36,7 @@ class Bot:
         self.rng = random.Random(seed)
         self.emotions = emotions
         self.state = State.baseline(elo, opponent_elo, self.rng) if opponent_elo else State()
-        self.before = None  # how the position looked to the bot before its last move
+        self.after = None  # how the position looked to the bot right after its last move
         # judging depth: low bands only settle captures, high bands look a couple of plies on
         self.judge_plies = min(2, (self.base.horizon - 1) // 2)
 
@@ -44,20 +44,21 @@ class Bot:
         return self.rng.gauss(0, 0.5 * self.base.temperature)  # low bands misjudge more
 
     def look(self, board):
-        """How good the position looks to the bot (side to move), at its judging depth."""
-        return engine.position(board, self.judge_plies, self.base.breadth)
+        """How good the position looks to the side to move, at the bot's judging depth.
+        Full width: a capped list here made the bot miss replies and swing on quiet moves."""
+        return engine.position(board, self.judge_plies)
 
     def observe(self, board):
         """Judge the player's last move and let the state react."""
-        if self.before is None or not self.emotions or not board.move_stack:
+        if self.after is None or not self.emotions or not board.move_stack:
             return
         now = self.look(board)
         prev = board.copy()
         last = prev.pop()
         error = engine.judge(prev, last, 1 + self.judge_plies, self.base.breadth) + self._noise()
         self.state.judge(max(0.0, error), self.elo)
-        # how the game went since the bot's last move: its own blunders and the player's both show here
-        swing = now - self.before + self._noise()
+        # only what the player's move changed; the bot's own mistakes already stung in choose()
+        swing = now - self.after + self._noise()
         self.state.observe(max(-15, min(15, swing)), max(-15, min(15, now)), self.elo)
 
     def choose(self, board):
@@ -78,5 +79,9 @@ class Bot:
         vals = [max(-CAP, min(CAP, seen[m] + score(feats[m], weights))) / prof.temperature for m in deep]
         top = max(vals)
         pick = rng.choices(deep, [math.exp(v - top) for v in vals])[0]
-        self.before = self.look(board)
+        board.push(pick)
+        self.after = -self.look(board)
+        board.pop()
+        if self.emotions:  # it judges its own move the same way it judges the player's, once it lets go
+            self.state.regret(engine.judge(board, pick, 1 + self.judge_plies, self.base.breadth), self.elo)
         return pick

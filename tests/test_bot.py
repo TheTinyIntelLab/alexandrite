@@ -37,7 +37,8 @@ def test_weak_bot_sometimes_does():
 
 
 def test_own_hung_piece_lowers_confidence_at_every_band_tested():
-    # Qxd5 grabs a pawn but c6xd5 takes the queen. Careless bots play it; when they do, it must sting.
+    # Qxd5 grabs a pawn but c6xd5 takes the queen. Careless bots play it; when they do, it must sting
+    # right away, and the player's obvious recapture must not sting a second time.
     fen, bad = "4k3/8/2p5/3p4/8/8/3Q4/4K3 w - - 0 1", chess.Move.from_uci("d2d5")
     for elo in (400, 800, 1200, 1600):
         for seed in range(400):
@@ -46,11 +47,12 @@ def test_own_hung_piece_lowers_confidence_at_every_band_tested():
                 break
         else:
             raise AssertionError(f"{elo} never blundered in 400 games")
-        before = bot.state.confidence
+        assert bot.state.confidence < -0.3 and bot.state.nervousness > 0.4, elo
+        stung = bot.state.confidence
         b.push(bad)
         b.push_uci("c6d5")
         bot.observe(b)
-        assert bot.state.confidence < before - 0.3 and bot.state.nervousness > 0.4, elo
+        assert bot.state.confidence > stung - 0.15, elo
 
 
 def test_sound_reply_barely_changes_bot_state():

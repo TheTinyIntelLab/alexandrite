@@ -57,8 +57,17 @@ class State:
         self.respect += (0.05 if error < 0.3 else -0.3 * math.tanh(error / 3)) * r
         self.respect = max(0.0, min(1.0, self.respect))
 
+    def regret(self, loss, elo):
+        """loss: pawns the bot's own move gave away, as it sees right after playing it.
+        Small slips are ignored; a real blunder shakes confidence and nerves on the spot."""
+        if loss < 0.5:
+            return
+        r, g = reactivity(elo), -_squash(loss)
+        self.confidence = max(-1.0, self.confidence + 0.9 * g * (1 + self.confidence) * r)
+        self.nervousness = min(1.0, self.nervousness - 0.6 * g * r)
+
     def observe(self, swing, eval_now, elo):
-        """swing: how much better (+) or worse (-) the position looks than before the bot's last move, in pawns."""
+        """swing: how much better (+) or worse (-) the position looks than it did right after the bot's last move, in pawns."""
         r, g = reactivity(elo), _squash(swing)
         c_prev = self.confidence
         # Wins lift confidence by less than losses crush it, and both scale with the room left,
