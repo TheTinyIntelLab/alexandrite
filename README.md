@@ -6,30 +6,57 @@
 <div align="center">
   <a href="https://thetinyintelligencelab.vercel.app/"><img src="images/lab_badge.svg" alt="The Tiny Intelligence Lab" /></a>
   <img src="images/status_badge.svg" alt="Version 0.1.0" />
+  <a href="paper/main.pdf"><img src="images/paper_badge.svg" alt="Research preprint draft" /></a>
 </div>
 
 <p align="center">
   <a href="#how-it-works">How it works</a> &middot;
+  <a href="#the-psychology-behind-it">Psychology</a> &middot;
+  <a href="#what-we-learned-building-it">What we learned</a> &middot;
   <a href="#install">Quick start</a> &middot;
-  <a href="#use">Use</a> &middot;
   <a href="#results">Results</a> &middot;
-  <a href="#license">License</a>
+  <a href="#citation">Citation</a>
 </p>
 
-Alexandrite plays chess like a person of a chosen Elo. It has its own judgement engine (a position evaluation plus an alpha-beta search), and it picks moves by bending what that engine sees with four emotion vectors: confidence, nervousness, risk and respect. It doesn't copy move statistics, it has no trained model, and it never asks Stockfish what to play.
+<p align="center"><a href="paper/main.pdf">Read the research preprint</a></p>
+
+Alexandrite plays chess like a person of a chosen Elo. Engines like Maia learn to predict the moves people play. Alexandrite tries to model how they think instead: it has a shallow search of its own, a few human habits of attention, and a mood made of four numbers (confidence, nervousness, risk and respect) that reacts to every move. It has no trained model and it never asks Stockfish what to play.
 
 ## How it works
 
 <img src="images/overview.svg" alt="The engine scores moves, the vectors bend that score, and a softmax picks. Every move, the player's and the bot's own, is judged and fed back into the vectors." width="100%">
 
-1. `engine.py` scores a position (material, where pieces stand, pawn advances, king safety, bishop pair) and searches ahead with alpha-beta, settling captures at the end of each line.
-2. `foresight.py` sets how the bot uses the engine at its Elo: how many plies it looks ahead, how many moves per node, how often it spots a fork or pin, how often it bothers to check what the opponent can do back, and how random its final pick is. Bands 100 to 800 are tuned so the bot gives away about as much per move as real players at that rating (see [tuning.md](tuning.md)).
-3. `tactics.py` and `features.py` add personality on top of the engine score: threats, tactics, king safety, activity, structure, sharpness and trades.
-4. `state.py` holds the vectors. They start on a baseline set by the opponent's Elo (facing someone stronger, the bot starts nervous and respectful), plus a small random wobble, and they drift back to it.
-5. Every move gets judged with the same engine, at the bot's own depth and with its band's noise, so low bands misjudge more. A player blunder cuts respect and lifts confidence. The bot's own blunder stings the moment it lets go of the piece, so the player's next move (often just taking it) doesn't drag confidence down a second time.
-6. `bot.py` bends depth, care and weights with the state, scores the candidates and picks with a softmax. Nervous bots look shorter and pick looser, confident ones trade down, and desperate ones go for complications.
+1. `engine.py` is the bot's own judgement. It scores a position by hand-written rules (material, piece placement and mobility, passed, doubled and isolated pawns, rook files, king safety, the bishop pair) and searches ahead with alpha-beta, settling captures at the end of each line.
+2. `foresight.py` sets how the bot uses that engine at its Elo: how many plies it looks ahead, how many replies it tries, how often it spots a fork or pin, how often it bothers to check what the opponent can do back, and how random its final pick is.
+3. `bot.py` lists candidate moves in the order people notice them, glances at each, searches a shortlist and picks with a softmax. `tactics.py` and `features.py` add personality on top of the engine score: threats, tactics, king safety, activity, structure, sharpness and trades.
+4. `state.py` holds the mood. After every move, the player's and its own, the bot judges the move with its own engine, at its own depth and with its band's noise, so a weak bot misjudges and its feelings follow what it believes happened.
 
-Stockfish (`judge.py`) only grades finished games and anchors strength in `calibrate.py`.
+Stockfish only grades moves in the developer tools (`judge.py`, `calibrate.py`, `tune.py`). Nothing the bot runs at play time imports it, and no evaluation weight is fitted to it.
+
+## The psychology behind it
+
+Each part of the bot borrows an idea from research on how people play and decide. The [paper](paper/main.pdf) has the formulas and the references.
+
+- **Candidate moves.** De Groot found that masters don't search much deeper than club players; they look at better moves first. So the bot considers captures, promotions, checks and rescues of loose pieces before quiet moves, and stronger bands consider more of them.
+- **Recognition.** Chase and Simon showed that strong players spot familiar patterns without calculating. Spotting a fork, pin or discovered attack is a per-band chance that doesn't depend on how deep the bot looks.
+- **Loss aversion.** People feel losses more than equal gains. Bad news moves confidence 0.9 times the room left, while good news moves it only 0.5 times.
+- **Anxiety narrows attention.** A nervous bot looks fewer plies ahead, considers fewer moves, checks the opponent's reply less often and picks more loosely.
+- **Gambling when behind.** People who are losing take risks they would refuse when ahead. A bot more than three pawns down leans toward tactics and sharp positions, and a confident bot leans toward trades.
+- **Respect.** It starts from the rating gap (facing someone stronger, the bot starts nervous and respectful), rises slowly with accurate moves and drops fast after a blunder. A bot that stops respecting its opponent gets careless.
+- **Regret.** The bot compares its own move with the best one it saw, the moment it plays it, and a real blunder shakes it right then.
+- **Composure.** Reactions are full strength up to 1600 and fade to a tenth at 3000, on the guess that strong players keep their feelings off the board. We haven't tested that guess.
+
+## What we learned building it
+
+Most of what we learned came from bugs, and several of them looked a lot like ways people misread a game.
+
+1. **A mood driven only by surprise is too calm.** The first version reacted to the gap between what the bot expected and what happened. From 800 up, the search usually saw a blunder coming, so a queen walking into a pawn left confidence at 0.0. A person who knowingly drops a piece still feels it. Once the bot counted the actual loss, the same blunder sent confidence to -0.76 and nervousness from 0.2 to 0.71.
+2. **Feelings landed on the wrong move.** The bot's own blunder only stung after the player's next move, which was usually just taking the piece, so the bot blamed a good move for its own mistake. Judging its move at the moment it plays it took sharp confidence drops on harmless moves at 1200 from 17 in three games to none in 126 moves.
+3. **The drift back to calm needs care at the edges.** Near the limits it could outweigh the update, so hanging a queen at confidence -0.9 raised confidence. And because it ran before clamping, four bad moves pinned nervousness at 1.0 for the rest of the game.
+4. **Real beginners were more careful than we guessed.** Our first profile pictured a beginner as someone who often skips checking the reply and picks almost at random, and that bot blundered two to five times as often as real players. The human games asked for one more ply of lookahead and a near-constant safety check. Their mistakes look more like short sight than carelessness. That comes from one player's mostly fast games, so it's a lead to test and not a general finding.
+5. **Matching the average doesn't pin down the player.** The same mean error can come from deep but sloppy play or shallow but careful play. Left free, the tuner made the bands nearly identical, and 1600 scored only 0.25 against 1200. The tuner now keeps each band's lookahead within one ply of where it started.
+6. **Time control matters as much as rating.** The grandmaster games on Lichess were almost all bullet, where even grandmasters blunder a lot, so we left them out of tuning.
+7. **How the bot picked among its engine's moves cost more than the engine did.** At 2000 a quick one-ply glance threw out good quiet moves before the real search saw them, doubling the engine's mistakes. Fixing it cut blunders from 15% to 4.7%.
 
 ## Install
 
@@ -50,6 +77,8 @@ uv run --with pyinstaller pyinstaller --onefile --name alexandrite --distpath di
 ```
 
 `./alexandrite` opens the browser game and `./alexandrite --uci` runs it as a UCI engine.
+
+To rebuild the paper, run `tectonic paper/main.tex`.
 
 ## Use
 
@@ -89,9 +118,9 @@ Latest band matches, 10 games per pairing with colours alternating. Every game i
 | 1600 vs 1200 | 9.5 | 0.95 |
 | 2000 vs 1600 | 8 | 0.80 |
 
-**Every band beats the one below it.** 48 of the 50 games end in checkmate.
+Every band beats the one below it, and 48 of the 50 games end in checkmate.
 
-Bands 100 to 800 are tuned against 450 real chess.com games, with Stockfish only as the referee. "Loss" is the mean win chance given away per move; a blunder gives away 30% or more.
+Bands 100 to 800 are tuned against 450 real chess.com games, with Stockfish only as the referee and the mood switched off. "Loss" is the mean win chance given away per move; a blunder gives away 30% or more.
 
 | Band | Humans: loss / blunders | Bot before tuning | Bot after tuning |
 | --- | ---: | ---: | ---: |
@@ -99,21 +128,37 @@ Bands 100 to 800 are tuned against 450 real chess.com games, with Stockfish only
 | 400 | 6.8% / 6.0% | 20.7% / 30.7% | 7.8% / 8.0% |
 | 800 | 4.8% / 3.0% | 10.1% / 14.0% | 4.8% / 3.0% |
 
-`alexandrite/fetch.py` pulls games through the [Citrine](https://github.com/RomanticTinkerer/citrine) API (Lichess GM accounts, plus PGN Mentor collections of Kasparov, Anand, Carlsen, Karpov, Fischer, Tal, Nakamura, Caruana, Ding, Gukesh and Morphy), and `alexandrite/tune.py` compares the bot with those players on the same positions. On classical GM games the bot gives away 6 to 7% per move at 2000, 2400 and 3000, against 1 to 2.5% for the humans, whatever its settings. So the top bands aren't tuned: the engine itself is the limit there.
+`alexandrite/fetch.py` pulls games through the [Citrine](https://github.com/RomanticTinkerer/citrine) API (Lichess GM accounts, plus PGN Mentor collections of Kasparov, Anand, Carlsen, Karpov, Fischer, Tal, Nakamura, Caruana, Ding, Gukesh and Morphy), and `alexandrite/tune.py` compares the bot with those players on the same positions. On classical GM games the bot at 2000 gives away 6.8% per move, against 1 to 2.5% for the humans and 4.9% for its own engine picking alone. The top bands aren't tuned, because the engine itself is the limit there.
 
 Thinking time is under 0.5 s per move up to 1600 and about 2.5 s at the top bands.
 
 ## Limitations
 
-Bands 100 to 800 match real players' mistake rates, but 1200 and up have no human data at their rating yet, and 2000 and up are held back by the engine: in pure Python it reaches only 2 or 3 plies in 1.5 s, so it won't reach grandmaster strength. The tuning data is one account's chess.com games, about half 10-minute and a third 1-minute, so it may not match slower play or other players. The browser game holds one shared game for every open tab.
+Band numbers are names for groups of settings and not measured ratings. Bands 100 to 800 match one player's mistake rates from mostly fast games (about half 10-minute and a third 1-minute), so they may not match slower play or other players. 1200 and 1600 have no human data of their own yet. The mood's constants are hand-set and untested against real people, low confidence has no direct effect on play (only the nervousness that comes with it does), and nervousness always hurts play, so the bot has no "a little tension helps" zone. In pure Python the engine reaches only 2 or 3 plies in 1.5 s, so it won't reach grandmaster strength. The browser game holds one shared game for every open tab.
 
 ## Documentation and repository
 
-- `alexandrite/`: the engine, the vectors, the browser game, UCI, band matches and calibration.
+- `alexandrite/`: the engine, the mood, the browser game, UCI, band matches, fetching and tuning.
+- `paper/`: the preprint (`main.tex`, `references.bib` and the built `main.pdf`).
 - `tests/`: the test suite, run with `uv run pytest`.
 - `matches/`: PGNs and the results table from the latest band matches.
+- [`tuning.md`](tuning.md): the latest tuning run.
 - `images/`: the badges and the overview diagram.
 
 ## License
 
 No license has been chosen yet. The repository is private, and all rights are reserved until one is added.
+
+## Citation
+
+If you use Alexandrite, cite the preprint:
+
+```bibtex
+@misc{alexandrite2026,
+  title  = {Alexandrite: a chess engine that plays from a mood},
+  author = {RomanticTinkerer},
+  year   = {2026},
+  note   = {The Tiny Intelligence Lab, preprint draft},
+  url    = {https://github.com/TheTinyIntelLab/alexandrite}
+}
+```
