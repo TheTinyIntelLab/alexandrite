@@ -132,13 +132,15 @@ Bands 100 to 800 are tuned against 450 real chess.com games, with Stockfish only
 
 Thinking time is under 0.5 s per move up to 1600 and about 2.5 s at the top bands.
 
+There's also an experimental learned evaluation, `alexandrite/net.py`: fixed piece values plus a small net (about 400K parameters) that learns everything positional from who went on to win 38,655 classical games. It never sees a Stockfish score. Training also asks that a quiet move barely change the score, so the bot's mood doesn't jump. It predicts results on held-out games a little better than the hand-written rules and runs three times faster, but it doesn't play better yet: on held-out grandmaster positions the bot gives away 6.7 to 7.1% per move with it, against 7.0 to 8.2% with the rules, which is within the noise. So it's off by default. Turn it on with `ALEXANDRITE_EVAL=net`, and retrain it with `uv run python -m alexandrite.train_net ../data/citrine/games.jsonl`.
+
 ## Limitations
 
 Band numbers are names for groups of settings and not measured ratings. Bands 100 to 800 match one player's mistake rates from mostly fast games (about half 10-minute and a third 1-minute), so they may not match slower play or other players. 1200 and 1600 have no human data of their own yet. The mood's constants are hand-set and untested against real people, low confidence has no direct effect on play (only the nervousness that comes with it does), and nervousness always hurts play, so the bot has no "a little tension helps" zone. In pure Python the engine reaches only 2 or 3 plies in 1.5 s, so it won't reach grandmaster strength. The browser game holds one shared game for every open tab.
 
 ## Documentation and repository
 
-- `alexandrite/`: the engine, the mood, the browser game, UCI, band matches, fetching and tuning.
+- `alexandrite/`: the engine, the mood, the browser game, UCI, band matches, fetching, tuning and the experimental evaluation net.
 - `paper/`: the preprint (`main.tex`, `references.bib` and the built `main.pdf`).
 - `tests/`: the test suite, run with `uv run pytest`.
 - `matches/`: PGNs and the results table from the latest band matches.
