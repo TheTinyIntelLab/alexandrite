@@ -1,7 +1,9 @@
 """Fetch chess games via Citrine API and export to JSONL."""
 
 import argparse
+import io
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -35,6 +37,12 @@ PGN_MENTOR_PLAYERS = [
 BASE_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_RAW = BASE_DIR / "data" / "citrine" / "raw"
 DEFAULT_EXPORT = BASE_DIR / "data" / "citrine" / "games.jsonl"
+FIDE_RAW = BASE_DIR / "data" / "fide" / "raw"
+FIDE_EXPORT = BASE_DIR / "data" / "fide" / "games.jsonl"
+BROADCAST_LIST = "https://database.lichess.org/broadcast/list.txt"
+HEADERS = {"User-Agent": "alexandrite-fetch"}
+TAG = re.compile(r'^\[(\w+) "([^"]*)"\]', re.M)
+NOISE = re.compile(r"\{[^}]*\}|\$\d+|;[^\n]*")  # comments (Lichess puts Stockfish evals here) and NAGs
 
 
 def chunk_pgn(text: str, chunk_size: int = 200) -> list[str]:
@@ -121,6 +129,89 @@ def fetch_pgnmentor(api: str, players: list[str], raw_dir: Path, chunk_size: int
     return results
 
 
+def fide_game(pgn: str) -> str | None:
+    """The game with its comments, annotations and side lines removed, if it's a finished standard
+    game between two FIDE-rated players (both have a FIDE id and a rating); else None. Lichess
+    broadcasts carry Stockfish evals in comments, and those must never reach Alexandrite."""
+    head, _, moves = pgn.partition("\n\n")
+    tags = dict(TAG.findall(head))
+    if tags.get("Variant", "Standard") != "Standard" or "FEN" in tags:
+        return None
+    if tags.get("Result") not in ("1-0", "0-1", "1/2-1/2"):
+        return None
+    for side in ("White", "Black"):
+        fide_id, elo = tags.get(f"{side}FideId", ""), tags.get(f"{side}Elo", "")
+        if not (fide_id.isdigit() and int(fide_id) > 0 and elo.isdigit() and int(elo) > 0):
+            return None
+    moves = NOISE.sub(" ", moves)
+    while "(" in moves:  # side lines, innermost first
+        stripped = re.sub(r"\([^()]*\)", " ", moves)
+        if stripped == moves:
+            return None
+        moves = stripped
+    return head.strip() + "\n\n" + " ".join(moves.split()) + "\n\n"
+
+
+def broadcast_games(url: str):
+    """Stream one monthly Lichess broadcast file (zstd PGN) and yield its games as PGN text."""
+    from compression import zstd  # Python 3.14+
+
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req) as resp, zstd.ZstdFile(resp) as raw:
+        cur = []
+        for line in io.TextIOWrapper(raw, encoding="utf-8", errors="replace"):
+            if line.startswith("[Event ") and cur:
+                yield "".join(cur)
+                cur = []
+            cur.append(line)
+        if cur:
+            yield "".join(cur)
+
+
+def fetch_fide(api: str, raw_dir: Path, months: int | None = None, chunk_size: int = 200) -> dict:
+    """FIDE-rated over-the-board games from the Lichess broadcast database (CC0), newest month first.
+    Each month is filtered to raw_dir/<month>.pgn once, then posted to Citrine once."""
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(urllib.request.Request(BROADCAST_LIST, headers=HEADERS)) as resp:
+        urls = resp.read().decode().split()[:months]
+    results = {}
+    for url in urls:
+        stem = url.rsplit("/", 1)[-1].removesuffix(".pgn.zst")
+        pgn_path, posted = raw_dir / f"{stem}.pgn", raw_dir / f"{stem}.posted"
+        if not pgn_path.exists():
+            print(f"Streaming {stem}...", flush=True)
+            seen = kept = 0
+            tmp = pgn_path.with_suffix(".part")
+            try:
+                with tmp.open("w", encoding="utf-8") as out:
+                    for game in broadcast_games(url):
+                        seen += 1
+                        if clean := fide_game(game):
+                            out.write(clean)
+                            kept += 1
+            except Exception as e:
+                print(f"  Failed {stem}: {e}", file=sys.stderr)
+                results[stem] = {"error": str(e)}
+                continue
+            tmp.rename(pgn_path)
+            print(f"  kept {kept} of {seen} games", flush=True)
+        if posted.exists():
+            results[stem] = {"posted": "earlier"}
+            continue
+        total = new = 0
+        for chunk in chunk_pgn(pgn_path.read_text(encoding="utf-8"), chunk_size):
+            try:
+                res = post_json(f"{api}/games", {"pgn": chunk})
+                total += len(res.get("games", []))
+                new += res.get("new", 0)
+            except Exception as e:
+                print(f"  Chunk post error for {stem}: {e}", file=sys.stderr)
+        posted.touch()
+        results[stem] = {"games": total, "new": new}
+        print(f"  posted {stem}: {total} games, {new} new", flush=True)
+    return results
+
+
 def export_dataset(api: str, out_path: Path):
     out_path.parent.mkdir(parents=True, exist_ok=True)
     print(f"Exporting dataset to {out_path}...", flush=True)
@@ -133,15 +224,21 @@ def export_dataset(api: str, out_path: Path):
 def main():
     parser = argparse.ArgumentParser(description="Fetch chess dataset via Citrine API")
     parser.add_argument("--api", default="http://localhost:8000", help="Citrine API base URL")
-    parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW, help="Directory for raw downloads")
-    parser.add_argument("--export", type=Path, default=DEFAULT_EXPORT, help="Output JSONL export path")
+    parser.add_argument("--raw-dir", type=Path, default=None, help="Directory for raw downloads")
+    parser.add_argument("--export", type=Path, default=None, help="Output JSONL export path")
     parser.add_argument("--chunk-size", type=int, default=200, help="PGN games per chunk")
+    parser.add_argument("--fide", action="store_true", help="only FIDE-rated games from Lichess broadcasts")
+    parser.add_argument("--months", type=int, default=None, help="with --fide: newest N months only")
     args = parser.parse_args()
 
     api = args.api.rstrip("/")
-    fetch_lichess(api, LICHESS_USERS)
-    fetch_pgnmentor(api, PGN_MENTOR_PLAYERS, args.raw_dir, args.chunk_size)
-    export_dataset(api, args.export)
+    if args.fide:
+        fetch_fide(api, args.raw_dir or FIDE_RAW, args.months, args.chunk_size)
+        export_dataset(api, args.export or FIDE_EXPORT)
+    else:
+        fetch_lichess(api, LICHESS_USERS)
+        fetch_pgnmentor(api, PGN_MENTOR_PLAYERS, args.raw_dir or DEFAULT_RAW, args.chunk_size)
+        export_dataset(api, args.export or DEFAULT_EXPORT)
     print("Done!")
 
 
