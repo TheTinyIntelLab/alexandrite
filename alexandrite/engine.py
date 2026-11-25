@@ -3,7 +3,10 @@
 Scores are in pawns from the side to move's view. The bot uses it two ways: to weigh its own
 candidate moves, and to judge the player's moves. How deep it looks and how much noise its
 judgement carries come from the Elo band (see foresight.PROFILE). Stockfish is never used here.
+The evaluation is the hand-written rules below. ALEXANDRITE_EVAL=net swaps in the learned net in
+net.py, trained on game results; it doesn't play better than the rules yet, so it's opt-in.
 """
+import os
 import time
 
 import chess
@@ -98,7 +101,7 @@ def _pawn_structure(board, color):
     return penalty
 
 
-def evaluate(board):
+def handwritten(board):
     """Static score in pawns for the side to move. Mate and stalemate are left to the search."""
     pieces = board.piece_map()
     # 24 = all minors, rooks and queens still on; 0 = bare kings and pawns
@@ -119,6 +122,16 @@ def evaluate(board):
         score -= _pawn_structure(board, color) * sign
 
     return score + 0.05
+
+
+def _evaluator():
+    if os.environ.get("ALEXANDRITE_EVAL") == "net":
+        from . import net  # numpy only loads when the net is asked for
+        return net.Net.load()
+    return handwritten
+
+
+evaluate = _evaluator()
 
 
 EXACT, LOWERBOUND, UPPERBOUND = 0, 1, 2

@@ -58,19 +58,19 @@ def test_transposition_table_preserves_best_moves():
 def test_passed_pawn_scores_higher_on_6th_than_3rd():
     b_6th = chess.Board("8/8/4P3/8/8/8/k7/4K3 w - - 0 1")
     b_3rd = chess.Board("8/8/8/8/8/4P3/k7/4K3 w - - 0 1")
-    assert engine.evaluate(b_6th) > engine.evaluate(b_3rd)
+    assert engine.handwritten(b_6th) > engine.handwritten(b_3rd)
 
 
 def test_doubled_pawn_scores_lower():
     b_normal = chess.Board("4k3/8/8/8/8/5P2/6PP/4K3 w - - 0 1")
     b_doubled = chess.Board("4k3/8/8/8/8/5P2/5P1P/4K3 w - - 0 1")
-    assert engine.evaluate(b_doubled) < engine.evaluate(b_normal)
+    assert engine.handwritten(b_doubled) < engine.handwritten(b_normal)
 
 
 def test_shielded_king_scores_higher_than_exposed():
     b_shielded = chess.Board("r2q1rk1/5ppp/8/8/8/8/5PPP/R2Q1RK1 w - - 0 1")
     b_exposed = chess.Board("r2q1rk1/5ppp/8/8/8/8/PPP5/R2Q1RK1 w - - 0 1")
-    assert engine.evaluate(b_shielded) > engine.evaluate(b_exposed)
+    assert engine.handwritten(b_shielded) > engine.handwritten(b_exposed)
 
 
 def test_evaluate_symmetry():
