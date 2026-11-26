@@ -164,7 +164,3 @@ If you use Alexandrite, cite the preprint:
   url    = {https://github.com/TheTinyIntelLab/alexandrite}
 }
 ```
-
-## How it's made
-
-I write long, detailed prompts describing what to build, Claude writes most of the code from them, and I review, test and ship it.
