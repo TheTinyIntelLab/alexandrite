@@ -4,6 +4,8 @@ Tuning puts the bot on the same positions real players faced and adjusts each ba
 
 The flow is fork, tune, open a pull request with the results.
 
+On Windows, `tune.ps1` runs every step below for you, with heavier defaults. If an agent is doing the work, point it at [AGENTS.md](AGENTS.md) first: it has the full lay of the land, the rules and a runbook.
+
 ## 1. Set up
 
 You need Python 3.14 (the FIDE download uses its built-in zstd) and [uv](https://docs.astral.sh/uv/).
@@ -27,7 +29,7 @@ This saves FIDE-rated over-the-board games from the Lichess broadcast database (
 ## 3. Measure before tuning
 
 ```bash
-uv run python -m alexandrite.tune ../fide/*.pgn --classical --bands 1600 2000 --check --positions 500 --depth 12
+uv run python -m alexandrite.tune ../fide --classical --bands 1600 2000 --check --positions 500 --depth 12
 ```
 
 Save the table it prints. It compares the bot with the humans on held-out games: one game in ten, picked by its moves, which tuning never sees.
@@ -35,7 +37,7 @@ Save the table it prints. It compares the bot with the humans on held-out games:
 ## 4. Tune
 
 ```bash
-uv run python -m alexandrite.tune ../fide/*.pgn --classical --bands 1600 2000 --positions 1000 --depth 12 --timeout 14400 --apply
+uv run python -m alexandrite.tune ../fide --classical --bands 1600 2000 --positions 1000 --depth 12 --timeout 14400 --apply
 ```
 
 This uses every core, rewrites the two bands in `foresight.py` and writes the result table to `tuning.md`. As a rough guide, expect a few CPU-hours per band, divided by your core count. `--timeout` is the most seconds it spends on one band.
@@ -43,7 +45,7 @@ This uses every core, rewrites the two bands in `foresight.py` and writes the re
 ## 5. Check the result
 
 ```bash
-uv run python -m alexandrite.tune ../fide/*.pgn --classical --bands 1600 2000 --check --positions 500 --depth 12
+uv run python -m alexandrite.tune ../fide --classical --bands 1600 2000 --check --positions 500 --depth 12
 uv run python -m alexandrite.match 800 1200 1600 2000 2400 --games 10 --out matches
 uv run pytest
 ```
