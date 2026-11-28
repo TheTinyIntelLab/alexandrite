@@ -42,7 +42,7 @@ FIDE_EXPORT = BASE_DIR / "data" / "fide" / "games.jsonl"
 BROADCAST_LIST = "https://database.lichess.org/broadcast/list.txt"
 HEADERS = {"User-Agent": "alexandrite-fetch"}
 TAG = re.compile(r'^\[(\w+) "([^"]*)"\]', re.M)
-NOISE = re.compile(r"\{[^}]*\}|\$\d+|;[^\n]*")  # comments (Lichess puts Stockfish evals here) and NAGs
+NOISE = re.compile(r"\{[^}]*\}|\$\d+|;[^\n]*|[?!]+")  # comments, NAGs and ?! marks: Lichess fills them from Stockfish
 
 
 def chunk_pgn(text: str, chunk_size: int = 200) -> list[str]:
@@ -168,9 +168,9 @@ def broadcast_games(url: str):
             yield "".join(cur)
 
 
-def fetch_fide(api: str, raw_dir: Path, months: int | None = None, chunk_size: int = 200) -> dict:
+def fetch_fide(api: str | None, raw_dir: Path, months: int | None = None, chunk_size: int = 200) -> dict:
     """FIDE-rated over-the-board games from the Lichess broadcast database (CC0), newest month first.
-    Each month is filtered to raw_dir/<month>.pgn once, then posted to Citrine once."""
+    Each month is filtered to raw_dir/<month>.pgn once, then posted to Citrine once if api is set."""
     raw_dir.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(urllib.request.Request(BROADCAST_LIST, headers=HEADERS)) as resp:
         urls = resp.read().decode().split()[:months]
@@ -195,8 +195,8 @@ def fetch_fide(api: str, raw_dir: Path, months: int | None = None, chunk_size: i
                 continue
             tmp.rename(pgn_path)
             print(f"  kept {kept} of {seen} games", flush=True)
-        if posted.exists():
-            results[stem] = {"posted": "earlier"}
+        if api is None or posted.exists():
+            results[stem] = {"posted": "earlier" if api else "not posted"}
             continue
         total = new = 0
         for chunk in chunk_pgn(pgn_path.read_text(encoding="utf-8"), chunk_size):
@@ -223,7 +223,8 @@ def export_dataset(api: str, out_path: Path):
 
 def main():
     parser = argparse.ArgumentParser(description="Fetch chess dataset via Citrine API")
-    parser.add_argument("--api", default="http://localhost:8000", help="Citrine API base URL")
+    parser.add_argument("--api", default=None, help="Citrine API base URL (default localhost:8000; "
+                        "with --fide, games are only saved as PGN unless this is given)")
     parser.add_argument("--raw-dir", type=Path, default=None, help="Directory for raw downloads")
     parser.add_argument("--export", type=Path, default=None, help="Output JSONL export path")
     parser.add_argument("--chunk-size", type=int, default=200, help="PGN games per chunk")
@@ -231,11 +232,13 @@ def main():
     parser.add_argument("--months", type=int, default=None, help="with --fide: newest N months only")
     args = parser.parse_args()
 
-    api = args.api.rstrip("/")
     if args.fide:
+        api = args.api and args.api.rstrip("/")
         fetch_fide(api, args.raw_dir or FIDE_RAW, args.months, args.chunk_size)
-        export_dataset(api, args.export or FIDE_EXPORT)
+        if api:
+            export_dataset(api, args.export or FIDE_EXPORT)
     else:
+        api = (args.api or "http://localhost:8000").rstrip("/")
         fetch_lichess(api, LICHESS_USERS)
         fetch_pgnmentor(api, PGN_MENTOR_PLAYERS, args.raw_dir or DEFAULT_RAW, args.chunk_size)
         export_dataset(api, args.export or DEFAULT_EXPORT)

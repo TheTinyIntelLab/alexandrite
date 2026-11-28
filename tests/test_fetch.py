@@ -46,7 +46,7 @@ FIDE_GAME = """[Event "Open"]
 def test_fide_game_strips_evals_and_side_lines():
     clean = fide_game(FIDE_GAME)
     assert "eval" not in clean and "clk" not in clean and "c5" not in clean and "$" not in clean
-    assert clean.endswith("1. e4 1... e5 2. Qh5?! Nc6 3. Bc4 Nf6?? 4. Qxf7# 1-0\n\n")
+    assert clean.endswith("1. e4 1... e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0\n\n")
 
 
 def test_fide_game_needs_two_fide_rated_players_and_a_result():
