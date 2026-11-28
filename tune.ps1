@@ -69,7 +69,11 @@ function Invoke-Uv([string]$Name, [string[]]$Arguments) {
     $start = Get-Date
     # Python writes progress to stderr; Windows PowerShell 5.1 would treat that as an error under "Stop".
     $ErrorActionPreference = "Continue"
-    & uv @Arguments 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append
+    & uv @Arguments 2>&1 | ForEach-Object {
+        $line = "$_"
+        Add-Content -LiteralPath $log -Encoding utf8 -Value $line
+        $line
+    }
     $code = $LASTEXITCODE
     $ErrorActionPreference = "Stop"
     $Timings[$Name] = "{0:N1} h" -f ((Get-Date) - $start).TotalHours
