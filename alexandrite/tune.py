@@ -70,6 +70,23 @@ def read_games(path):
                    "moves_uci": [m.uci() for m in game.mainline_moves()]}
 
 
+def _win_worker(item):
+    """Win% for the side to move in a batch of positions, so grading runs on every core. Stockfish
+    is closed after each batch: one left open keeps a thread alive and the worker can never exit."""
+    fens, depth = item
+    with Judge(depth=depth) as judge:
+        return [win_pct(judge.cp(chess.Board(fen))) for fen in fens]
+
+
+def game_files(paths):
+    """Files as given, and every .pgn and .jsonl inside any folder given (PowerShell passes *.pgn
+    through unexpanded, so a folder is the portable way to name many files)."""
+    out = []
+    for p in map(Path, paths):
+        out += sorted([*p.glob("*.pgn"), *p.glob("*.jsonl")]) if p.is_dir() else [p]
+    return out
+
+
 def _bot_pick_worker(item):
     fen, band, seed, prof = item
     bot = Bot(band, seed=seed, emotions=False)
@@ -84,7 +101,7 @@ def sample_positions(paths, bands, positions_limit=None, max_per_game=3, min_ply
     reads only the held-out games, held=False only the rest."""
     out = {b: [] for b in bands}
     sources = set(sources or ())
-    for path in map(Path, paths):
+    for path in game_files(paths):
         if not path.is_file():
             continue
         for game in read_games(path):
@@ -114,19 +131,31 @@ def sample_positions(paths, bands, positions_limit=None, max_per_game=3, min_ply
     return out
 
 
-def score_moves(judge, positions, moves_uci, cache):
-    """Mean win% loss and blunder rate (loss >= 30%) for moves on given positions."""
+def score_moves(judge, positions, moves_uci, cache, pool=None):
+    """Mean win% loss and blunder rate (loss >= 30%) for moves on given positions. With a pool,
+    the positions not graded yet are graded in parallel first."""
     def win(fen):
         if fen not in cache:
             cache[fen] = win_pct(judge.cp(chess.Board(fen)))
         return cache[fen]
 
-    losses = []
+    pairs = []
     for (fen, _, _), uci in zip(positions, moves_uci):
         board = chess.Board(fen)
         try:
             board.push_uci(uci)
         except Exception:  # empty or illegal move in the data counts as no loss
+            board = None
+        pairs.append((fen, board))
+    if pool:
+        need = {f for fen, b in pairs for f in (fen, b and not b.is_game_over() and b.fen()) if f and f not in cache}
+        need = sorted(need)
+        batches = [(need[i:i + 64], judge.depth) for i in range(0, len(need), 64)]
+        cache.update(zip(need, (w for batch in pool.map(_win_worker, batches) for w in batch)))
+
+    losses = []
+    for fen, board in pairs:
+        if board is None:
             losses.append(0.0)
             continue
         after = 100.0 if board.is_checkmate() else 50.0 if board.is_game_over() else 100 - win(board.fen())
@@ -140,8 +169,10 @@ def get_bot_moves(positions, band, prof, pool=None):
     return list(pool.map(_bot_pick_worker, items, chunksize=16)) if pool else [_bot_pick_worker(i) for i in items]
 
 
-def coordinate_search(pos_list, band, orig_prof, h_loss, h_blund, pool, judge, cache, max_rounds=6, timeout=1800):
-    """Search along coordinates (horizon, safety_check, temperature), re-centring while improving."""
+def coordinate_search(pos_list, band, orig_prof, h_loss, h_blund, pool, judge, cache, max_rounds=6, timeout=1800,
+                      every=False):
+    """Search along coordinates (horizon, safety_check, temperature, and with `every` also breadth,
+    recognition and candidates), re-centring while improving."""
 
     def target(loss, blund):
         return ((loss - h_loss) ** 2 + ((blund - h_blund) * 100) ** 2) ** 0.5
@@ -151,7 +182,7 @@ def coordinate_search(pos_list, band, orig_prof, h_loss, h_blund, pool, judge, c
     def evaluate(prof):
         if prof not in stats:
             moves = get_bot_moves(pos_list, band, prof, pool)
-            stats[prof] = score_moves(judge, pos_list, moves, cache)
+            stats[prof] = score_moves(judge, pos_list, moves, cache, pool=pool)
         return stats[prof]
 
     # Horizon is the band's character (what it can see coming), so it may move one ply from its
@@ -163,6 +194,12 @@ def coordinate_search(pos_list, band, orig_prof, h_loss, h_blund, pool, judge, c
         (3, lambda sc: [round(max(0.10, min(1.00, sc + d)), 2) for d in (-0.15, 0.0, 0.15)]),
         (5, lambda temp: [round(max(0.05, min(2.50, temp * f)), 2) for f in (0.7, 1.0, 1.3)]),
     )
+    if every:
+        steps += (
+            (1, lambda br: [max(2, min(12, br + d)) for d in (-1, 0, 1)]),
+            (2, lambda rec: [round(max(0.0, min(1.0, rec + d)), 2) for d in (-0.1, 0.0, 0.1)]),
+            (4, lambda cand: [max(6, min(80, round(cand * f))) for f in (0.75, 1.0, 1.25)]),
+        )
 
     curr = list(orig_prof)
     before_stats = evaluate(orig_prof)
@@ -209,12 +246,13 @@ def interpolate_bands(profiles, tuned_bands):
 
 
 def clamp_monotonic(profiles, tuned_bands):
-    """Clamp tuned bands so strength rises with Elo: horizon and safety_check non-decreasing,
-    temperature non-increasing."""
+    """Clamp tuned bands so strength rises with Elo: every setting non-decreasing except
+    temperature, which is non-increasing."""
     keys = sorted(profiles)
     out = {k: list(v) for k, v in profiles.items()}
     notes = []
-    rules = ((0, "horizon", 1), (3, "safety_check", 1), (5, "temperature", -1))
+    rules = ((0, "horizon", 1), (1, "breadth", 1), (2, "recognition", 1), (3, "safety_check", 1),
+             (4, "candidates", 1), (5, "temperature", -1))
     # Data beats guesses: an untuned band above a tuned one moves up to stay at least as strong,
     # instead of capping the tuned band below what the human games asked for.
     passes = ((1, True), (1, False), (-1, True))
@@ -255,7 +293,7 @@ def format_table(rows):
 
 
 def run_tuning(jsonl_files, positions_limit=None, apply=False, depth=10, min_positions=150, max_rounds=6, sources=None,
-               timeout=1800, only=None, classical_only=False):
+               timeout=1800, only=None, classical_only=False, every=False, workers=None):
     t0 = time.time()
     bands = sorted(PROFILE)
     sampled = sample_positions(jsonl_files, bands, positions_limit=positions_limit, sources=sources,
@@ -266,13 +304,13 @@ def run_tuning(jsonl_files, positions_limit=None, apply=False, depth=10, min_pos
         return []
 
     cache, profiles, rows = {}, dict(PROFILE), {}
-    with Judge(depth=depth) as judge, concurrent.futures.ProcessPoolExecutor() as pool:
+    with Judge(depth=depth) as judge, concurrent.futures.ProcessPoolExecutor(workers) as pool:
         for band in tune_bands:
             positions = sampled[band]
-            h_loss, h_blund = score_moves(judge, positions, [p[1] for p in positions], cache)
+            h_loss, h_blund = score_moves(judge, positions, [p[1] for p in positions], cache, pool=pool)
             prof, after, before = coordinate_search(
                 positions, band, PROFILE[band], h_loss, h_blund, pool, judge, cache,
-                max_rounds=max_rounds, timeout=timeout,
+                max_rounds=max_rounds, timeout=timeout, every=every,
             )
             profiles[band] = prof
             rows[band] = [band, len(positions), h_loss, h_blund, *before, *after, prof]
@@ -291,7 +329,7 @@ def run_tuning(jsonl_files, positions_limit=None, apply=False, depth=10, min_pos
         for band in tune_bands:
             if profiles[band] != rows[band][8]:
                 moves = get_bot_moves(sampled[band], band, profiles[band], pool)
-                rows[band][6], rows[band][7] = score_moves(judge, sampled[band], moves, cache)
+                rows[band][6], rows[band][7] = score_moves(judge, sampled[band], moves, cache, pool=pool)
                 rows[band][8] = profiles[band]
 
     table = format_table([rows[b] for b in tune_bands])
@@ -306,17 +344,17 @@ def run_tuning(jsonl_files, positions_limit=None, apply=False, depth=10, min_pos
     return [rows[b] for b in tune_bands]
 
 
-def check(files, bands=None, positions_limit=None, depth=10, sources=None, classical_only=False):
+def check(files, bands=None, positions_limit=None, depth=10, sources=None, classical_only=False, workers=None):
     """Humans and the bot, with the profiles foresight.py has now, on held-out games only."""
     sampled = sample_positions(files, sorted(PROFILE), positions_limit=positions_limit, sources=sources,
                                held=True, classical_only=classical_only)
     rows, cache = [], {}
-    with Judge(depth=depth) as judge, concurrent.futures.ProcessPoolExecutor() as pool:
+    with Judge(depth=depth) as judge, concurrent.futures.ProcessPoolExecutor(workers) as pool:
         for band in bands or sorted(PROFILE):
             pos = sampled[band]
             if pos:
-                human = score_moves(judge, pos, [p[1] for p in pos], cache)
-                bot = score_moves(judge, pos, get_bot_moves(pos, band, PROFILE[band], pool), cache)
+                human = score_moves(judge, pos, [p[1] for p in pos], cache, pool=pool)
+                bot = score_moves(judge, pos, get_bot_moves(pos, band, PROFILE[band], pool), cache, pool=pool)
                 rows.append((band, len(pos), *human, *bot))
     print("| Band | Held-out positions | Human loss / blunders | Bot loss / blunders |\n| ---: | ---: | ---: | ---: |")
     for band, n, hl, hb, bl, bb in rows:
@@ -326,7 +364,7 @@ def check(files, bands=None, positions_limit=None, depth=10, sources=None, class
 
 def main():
     ap = argparse.ArgumentParser(description="Tune Alexandrite's Elo bands against human game statistics.")
-    ap.add_argument("files", nargs="+", help="JSONL game files")
+    ap.add_argument("files", nargs="+", help="JSONL or PGN game files, or folders of them")
     ap.add_argument("--source", nargs="+", default=None, help="Filter games by source")
     ap.add_argument("--positions", type=int, default=None, help="Max positions per band")
     ap.add_argument("--depth", type=int, default=10, help="Stockfish evaluation depth")
@@ -337,12 +375,15 @@ def main():
     ap.add_argument("--classical", action="store_true", help="Only classical games (over 60 minutes each)")
     ap.add_argument("--timeout", type=int, default=1800, help="Seconds of search per band")
     ap.add_argument("--check", action="store_true", help="Measure the current profiles on held-out games, no tuning")
+    ap.add_argument("--every-setting", action="store_true",
+                    help="Also search breadth, recognition and candidates (about twice the work)")
+    ap.add_argument("--workers", type=int, default=None, help="Worker processes (default: every core)")
     args = ap.parse_args()
     if args.check:
-        check(args.files, args.bands, args.positions, args.depth, args.source, args.classical)
+        check(args.files, args.bands, args.positions, args.depth, args.source, args.classical, args.workers)
     else:
         run_tuning(args.files, args.positions, args.apply, args.depth, args.min_positions, args.rounds, args.source,
-                   args.timeout, args.bands, args.classical)
+                   args.timeout, args.bands, args.classical, args.every_setting, args.workers)
 
 
 if __name__ == "__main__":

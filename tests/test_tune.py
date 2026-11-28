@@ -138,7 +138,7 @@ def test_coordinate_search(monkeypatch):
     def mock_bot_moves(positions, band, prof, pool=None):
         return [f"{prof[0]}_{prof[3]:.2f}_{prof[5]:.2f}"]
 
-    def mock_score_moves(judge, positions, moves_uci, cache):
+    def mock_score_moves(judge, positions, moves_uci, cache, pool=None):
         parts = moves_uci[0].split("_")
         h, sc, temp = float(parts[0]), float(parts[1]), float(parts[2])
         dist = ((h - 3) ** 2 + ((sc - 0.85) * 10) ** 2 + ((temp - 0.59) * 5) ** 2)
@@ -181,3 +181,19 @@ def test_pgn_games_split_into_tuning_and_held_out(tmp_path):
     assert len(sample_positions([p], [1600], classical_only=True)[1600]) == 3 * (len(lasts) - held)
     assert len(sample_positions([p], [1600], classical_only=True, held=True)[1600]) == 3 * held
     assert not sample_positions([p], [1600], sources=["chesscom"])[1600]
+    assert len(sample_positions([tmp_path], [1600], classical_only=True)[1600]) == 3 * (len(lasts) - held)
+
+
+def test_every_setting_also_searches_breadth_recognition_and_candidates(monkeypatch):
+    monkeypatch.setattr("alexandrite.tune.get_bot_moves", lambda positions, band, prof, pool=None: [prof])
+
+    def score(judge, positions, moves, cache, pool=None):
+        h, br, rec, sc, cand, temp = moves[0]
+        return abs(br - 7) + abs(rec - 0.9) * 10 + abs(cand - 40) / 5, 0.0
+
+    monkeypatch.setattr("alexandrite.tune.score_moves", score)
+    start = (5, 6, 0.80, 1.00, 30, 0.20)
+    fixed, _, _ = coordinate_search([("fen", "m", 2000)], 2000, start, 0.0, 0.0, None, None, {})
+    assert fixed[1:3] == start[1:3] and fixed[4] == start[4]
+    best, _, _ = coordinate_search([("fen", "m", 2000)], 2000, start, 0.0, 0.0, None, None, {}, every=True)
+    assert best[1] == 7 and best[2] == 0.9 and best[4] > 30
