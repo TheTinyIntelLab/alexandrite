@@ -146,7 +146,6 @@ Band numbers are names for groups of settings and not measured ratings. Bands 10
 - `matches/`: PGNs and the results table from the latest band matches.
 - [`tuning.md`](tuning.md): the latest tuning run.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to tune the bands on your own machine and send the results.
-- [`AGENTS.md`](AGENTS.md) and `tune.ps1`: a full brief and a Windows script for agents running a heavy tuning job.
 - `images/`: the badges and the overview diagram.
 
 ## License
