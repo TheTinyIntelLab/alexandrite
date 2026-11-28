@@ -154,3 +154,30 @@ def test_coordinate_search(monkeypatch):
     assert best_prof[0] == 2  # the best is 3 plies, but horizon may only move one ply from its start
     assert abs(best_prof[3] - 0.85) < 0.01
     assert abs(best_prof[5] - 0.59) < 0.01
+
+
+def test_classical_reads_both_clock_formats():
+    from alexandrite.tune import classical
+    for tc in ("90+30", "5400+30", "G90' + 30", "40/7200:3600", "45+30", "100 minutes/40 moves + 40 minutes"):
+        assert classical(tc), tc
+    for tc in ("3+2", "15+10", "180+2", "600+5", "1800+0", "", "-", None):
+        assert not classical(tc), tc
+
+
+def test_pgn_games_split_into_tuning_and_held_out(tmp_path):
+    from alexandrite.tune import held_out, read_games
+    game = ('[Event "x"]\n[WhiteElo "1650"]\n[BlackElo "?"]\n[TimeControl "{tc}"]\n\n'
+            "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. {last} 1-0\n\n")
+    lasts = ["c3", "h3", "a4", "d4", "d3", "a3", "Nc3", "Kh1", "Qe2", "g3", "Bd5", "Re2", "Rf1", "h4", "b3", "Na3", "Ng5"]
+    p = tmp_path / "games.pgn"
+    p.write_text("".join(game.format(tc="90+30", last=m) for m in lasts) + game.format(tc="3+2", last="c3"),
+                 encoding="utf-8")
+    games = list(read_games(p))
+    assert games[0]["white"]["elo"] == 1650 and games[0]["black"]["elo"] is None
+    assert games[0]["source"] == "fide" and games[0]["moves_uci"][:2] == ["e2e4", "e7e5"]
+    held = sum(held_out(g["moves_uci"]) for g in games[:-1])
+    assert 0 < held < len(lasts)
+    # 3 positions per game; the 3+2 game is blitz and skipped
+    assert len(sample_positions([p], [1600], classical_only=True)[1600]) == 3 * (len(lasts) - held)
+    assert len(sample_positions([p], [1600], classical_only=True, held=True)[1600]) == 3 * held
+    assert not sample_positions([p], [1600], sources=["chesscom"])[1600]

@@ -1,15 +1,21 @@
 """Tune Alexandrite's Elo bands against real games, with Stockfish as referee.
 
-    uv run python -m alexandrite.tune <jsonl files...> [--positions N] [--apply]
+    uv run python -m alexandrite.tune <jsonl or pgn files...> [--positions N] [--apply]
+    uv run python -m alexandrite.tune <files...> --check   # bot against humans on held-out games
+
+One game in ten is held out of tuning, so a tuned profile can be checked on games it never saw.
 """
 import argparse
 import concurrent.futures
 import json
 from pathlib import Path
 import re
+import sys
 import time
+import zlib
 
 import chess
+import chess.pgn
 
 from .bot import Bot
 from .foresight import PROFILE, Profile
@@ -31,6 +37,39 @@ def nearest_band(elo, bands):
     return min(bands, key=lambda b: abs(b - elo))
 
 
+def held_out(moves):
+    return zlib.crc32(" ".join(moves).encode()) % 10 == 0
+
+
+def classical(tc):
+    """More than 60 minutes each for a 60-move game, FIDE's line for standard play. A base over
+    150 is read as seconds (Lichess writes 180+2, broadcasts write 90+30 or 5400+30)."""
+    nums = [int(n) for n in re.findall(r"\d+", tc or "")[:2]]
+    if not nums:
+        return False
+    base = nums[0] / 60 if nums[0] > 150 else nums[0]
+    return base + (nums[1] if len(nums) > 1 else 0) > 60
+
+
+def read_games(path):
+    """Games from a JSONL export, or straight from a PGN file like the ones fetch --fide writes."""
+    with path.open(encoding="utf-8", errors="replace") as f:
+        if path.suffix != ".pgn":
+            for line in f:
+                try:
+                    yield json.loads(line)
+                except ValueError:
+                    continue
+            return
+        while (game := chess.pgn.read_game(f)) is not None:
+            h = game.headers
+            elo = {s: int(h[f"{s.title()}Elo"]) if h.get(f"{s.title()}Elo", "").isdigit() else None
+                   for s in ("white", "black")}
+            yield {"source": "fide", "time_control": h.get("TimeControl", ""),
+                   "white": {"elo": elo["white"]}, "black": {"elo": elo["black"]},
+                   "moves_uci": [m.uci() for m in game.mainline_moves()]}
+
+
 def _bot_pick_worker(item):
     fen, band, seed, prof = item
     bot = Bot(band, seed=seed, emotions=False)
@@ -39,36 +78,37 @@ def _bot_pick_worker(item):
     return move.uci() if move else None
 
 
-def sample_positions(paths, bands, positions_limit=None, max_per_game=3, min_ply=8, sources=None):
-    """Sample positions from JSONL games, skipping opening moves and games without ratings."""
+def sample_positions(paths, bands, positions_limit=None, max_per_game=3, min_ply=8, sources=None,
+                     held=False, classical_only=False):
+    """Sample positions from games, skipping opening moves and games without ratings. held=True
+    reads only the held-out games, held=False only the rest."""
     out = {b: [] for b in bands}
     sources = set(sources or ())
     for path in map(Path, paths):
         if not path.is_file():
             continue
-        with path.open(encoding="utf-8") as games:
-            for line in games:
+        for game in read_games(path):
+            if sources and game.get("source") not in sources:
+                continue
+            if classical_only and not classical(game.get("time_control")):
+                continue
+            if held_out(game.get("moves_uci", [])) != held:
+                continue
+            ratings = [(game.get(side) or {}).get("elo") for side in ("white", "black")]
+            board, valid = chess.Board(), []
+            for ply, uci in enumerate(game.get("moves_uci", [])):
+                elo = ratings[ply % 2]
+                if ply >= min_ply and elo is not None:
+                    valid.append((board.fen(), uci, elo))
                 try:
-                    game = json.loads(line)
+                    board.push_uci(uci)
                 except Exception:
-                    continue
-                if sources and game.get("source") not in sources:
-                    continue
-                ratings = [(game.get(side) or {}).get("elo") for side in ("white", "black")]
-                board, valid = chess.Board(), []
-                for ply, uci in enumerate(game.get("moves_uci", [])):
-                    elo = ratings[ply % 2]
-                    if ply >= min_ply and elo is not None:
-                        valid.append((board.fen(), uci, elo))
-                    try:
-                        board.push_uci(uci)
-                    except Exception:
-                        break
-                n = min(max_per_game, len(valid))
-                step = len(valid) // n if n else 0
-                for k in range(n):
-                    fen, uci, elo = valid[k * step + step // 2]
-                    out[nearest_band(elo, bands)].append((fen, uci, elo))
+                    break
+            n = min(max_per_game, len(valid))
+            step = len(valid) // n if n else 0
+            for k in range(n):
+                fen, uci, elo = valid[k * step + step // 2]
+                out[nearest_band(elo, bands)].append((fen, uci, elo))
     if positions_limit:
         out = {b: v[:positions_limit] for b, v in out.items()}
     return out
@@ -214,11 +254,13 @@ def format_table(rows):
     )).rstrip("\n")
 
 
-def run_tuning(jsonl_files, positions_limit=None, apply=False, depth=10, min_positions=150, max_rounds=6, sources=None, timeout=1800):
+def run_tuning(jsonl_files, positions_limit=None, apply=False, depth=10, min_positions=150, max_rounds=6, sources=None,
+               timeout=1800, only=None, classical_only=False):
     t0 = time.time()
     bands = sorted(PROFILE)
-    sampled = sample_positions(jsonl_files, bands, positions_limit=positions_limit, sources=sources)
-    tune_bands = [b for b in bands if len(sampled[b]) >= min_positions]
+    sampled = sample_positions(jsonl_files, bands, positions_limit=positions_limit, sources=sources,
+                               classical_only=classical_only)
+    tune_bands = [b for b in bands if len(sampled[b]) >= min_positions and (not only or b in only)]
     if not tune_bands:
         print(f"No bands reached {min_positions} positions. Counts: { {b: len(sampled[b]) for b in bands} }")
         return []
@@ -254,13 +296,32 @@ def run_tuning(jsonl_files, positions_limit=None, apply=False, depth=10, min_pos
 
     table = format_table([rows[b] for b in tune_bands])
     print("\n" + table + "\n")
-    TUNING_MD.write_text("# Elo Band Tuning\n\n" + table + "\n", encoding="utf-8")
+    command = "uv run python -m alexandrite.tune " + " ".join(sys.argv[1:])
+    TUNING_MD.write_text(f"# Elo Band Tuning\n\n`{command}`\n\n{table}\n", encoding="utf-8")
     if apply:
         changed = {b: p for b, p in profiles.items() if p != PROFILE[b]}  # tuned, interpolated or clamped
         rewrite_profile(FORESIGHT_FILE, changed)
         print(f"Applied profiles for bands {sorted(changed)} to {FORESIGHT_FILE}")
     print(f"Tuning run finished in {time.time() - t0:.1f}s")
     return [rows[b] for b in tune_bands]
+
+
+def check(files, bands=None, positions_limit=None, depth=10, sources=None, classical_only=False):
+    """Humans and the bot, with the profiles foresight.py has now, on held-out games only."""
+    sampled = sample_positions(files, sorted(PROFILE), positions_limit=positions_limit, sources=sources,
+                               held=True, classical_only=classical_only)
+    rows, cache = [], {}
+    with Judge(depth=depth) as judge, concurrent.futures.ProcessPoolExecutor() as pool:
+        for band in bands or sorted(PROFILE):
+            pos = sampled[band]
+            if pos:
+                human = score_moves(judge, pos, [p[1] for p in pos], cache)
+                bot = score_moves(judge, pos, get_bot_moves(pos, band, PROFILE[band], pool), cache)
+                rows.append((band, len(pos), *human, *bot))
+    print("| Band | Held-out positions | Human loss / blunders | Bot loss / blunders |\n| ---: | ---: | ---: | ---: |")
+    for band, n, hl, hb, bl, bb in rows:
+        print(f"| {band} | {n} | {hl:.1f}% / {hb * 100:.1f}% | {bl:.1f}% / {bb * 100:.1f}% |")
+    return rows
 
 
 def main():
@@ -272,8 +333,16 @@ def main():
     ap.add_argument("--min-positions", type=int, default=150, help="Minimum human positions to tune band")
     ap.add_argument("--rounds", type=int, default=6, help="Max coordinate search rounds per band")
     ap.add_argument("--apply", action="store_true", help="Rewrite tuned bands in foresight.PROFILE")
+    ap.add_argument("--bands", type=int, nargs="+", default=None, help="Tune only these bands")
+    ap.add_argument("--classical", action="store_true", help="Only classical games (over 60 minutes each)")
+    ap.add_argument("--timeout", type=int, default=1800, help="Seconds of search per band")
+    ap.add_argument("--check", action="store_true", help="Measure the current profiles on held-out games, no tuning")
     args = ap.parse_args()
-    run_tuning(args.files, args.positions, args.apply, args.depth, args.min_positions, args.rounds, args.source)
+    if args.check:
+        check(args.files, args.bands, args.positions, args.depth, args.source, args.classical)
+    else:
+        run_tuning(args.files, args.positions, args.apply, args.depth, args.min_positions, args.rounds, args.source,
+                   args.timeout, args.bands, args.classical)
 
 
 if __name__ == "__main__":
