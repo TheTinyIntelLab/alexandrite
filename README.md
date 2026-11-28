@@ -130,7 +130,7 @@ Bands 100 to 800 are tuned against 450 real chess.com games, with Stockfish only
 
 `alexandrite/fetch.py` pulls games through the [Citrine](https://github.com/RomanticTinkerer/citrine) API (Lichess GM accounts, plus PGN Mentor collections of Kasparov, Anand, Carlsen, Karpov, Fischer, Tal, Nakamura, Caruana, Ding, Gukesh and Morphy), and `alexandrite/tune.py` compares the bot with those players on the same positions. On classical GM games the bot at 2000 gives away 6.8% per move, against 1 to 2.5% for the humans and 4.9% for its own engine picking alone. The top bands aren't tuned, because the engine itself is the limit there.
 
-Thinking time is under 0.5 s per move up to 1600 and about 2.5 s at the top bands.
+Thinking time is under 0.5 s per move up to 1600 and about 2.5 s at the top bands on a Ryzen AI 330. The search is capped by a node budget, not a clock, so a band plays the same moves on any machine.
 
 There's also an experimental learned evaluation, `alexandrite/net.py`: fixed piece values plus a small net (about 400K parameters) that learns everything positional from who went on to win 38,655 classical games. It never sees a Stockfish score. Training also asks that a quiet move barely change the score, so the bot's mood doesn't jump. It predicts results on held-out games a little better than the hand-written rules and runs three times faster, but it doesn't play better yet: on held-out grandmaster positions the bot gives away 6.7 to 7.1% per move with it, against 7.0 to 8.2% with the rules, which is within the noise. So it's off by default. Turn it on with `ALEXANDRITE_EVAL=net`, and retrain it with `uv run python -m alexandrite.train_net ../data/citrine/games.jsonl`.
 

@@ -22,11 +22,17 @@ def test_judge_grades_a_blunder_worse_than_a_good_move():
     assert engine.judge(b, chess.Move.from_uci("d2d3"), 2) < 1
 
 
-def test_a_timed_out_search_leaves_the_board_alone():
+def test_a_cut_off_search_leaves_the_board_alone():
     b = chess.Board()
     fen = b.fen()
-    engine.scores(b, list(b.legal_moves), 8, seconds=0.01)
+    engine.scores(b, list(b.legal_moves), 8, nodes=200)
     assert b.fen() == fen and not b.move_stack
+
+
+def test_the_node_budget_makes_the_search_repeatable():
+    b = chess.Board("r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N2NP1/PP3PBP/R1BQ1RK1 w - - 0 9")
+    runs = [engine.scores(b, list(b.legal_moves), 6, 6, True, 2_000) for _ in range(2)]
+    assert runs[0] == runs[1]
 
 
 def test_repetition_scores_zero():

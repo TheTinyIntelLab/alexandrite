@@ -7,7 +7,6 @@ The evaluation is the hand-written rules below. ALEXANDRITE_EVAL=net swaps in th
 net.py, trained on game results; it doesn't play better than the rules yet, so it's opt-in.
 """
 import os
-import time
 
 import chess
 import chess.polyglot
@@ -169,11 +168,11 @@ class _Timeout(Exception):
 
 
 class Search:
-    """One search with a node clock. `breadth` caps moves per inner node, like a human's short list.
+    """One search with a node budget. `breadth` caps moves per inner node, like a human's short list.
     `settle` resolves captures at the leaves; without it the searcher stops mid-trade."""
 
-    def __init__(self, breadth=None, settle=True, deadline=None, history=None, use_tt=True):
-        self.breadth, self.settle, self.deadline = breadth, settle, deadline
+    def __init__(self, breadth=None, settle=True, budget=None, history=None, use_tt=True):
+        self.breadth, self.settle, self.budget = breadth, settle, budget
         self.nodes = 0
         self.tt = {}
         self.killers = {}
@@ -183,7 +182,7 @@ class Search:
 
     def _tick(self):
         self.nodes += 1
-        if self.deadline and self.nodes % 256 == 0 and time.monotonic() > self.deadline:
+        if self.budget and self.nodes > self.budget:
             raise _Timeout
 
     def quiesce(self, board, alpha, beta, plies=4):
@@ -279,15 +278,16 @@ class Search:
         return best
 
 
-def scores(board, moves, plies, breadth=None, settle=True, seconds=None, use_tt=True):
+def scores(board, moves, plies, breadth=None, settle=True, nodes=None, use_tt=True):
     """{move: score for the mover} looking `plies` plies ahead, counting the move itself.
-    Deepens one ply at a time and keeps the last full pass if `seconds` runs out."""
+    Deepens one ply at a time and keeps the last full pass if it runs past `nodes` more nodes.
+    Nodes, not seconds, so the same position gets the same search on a fast machine or a slow one."""
     s = Search(breadth, settle, history=_history(board), use_tt=use_tt)
     root_key = chess.polyglot.zobrist_hash(board)
     out = {}
     for d in range(1, max(1, plies) + 1):
-        if d == 2 and seconds:  # the first pass always finishes, so there is always an answer
-            s.deadline = time.monotonic() + seconds
+        if d == 2 and nodes:  # the first pass always finishes, so there is always an answer
+            s.budget = s.nodes + nodes
         work = board.copy(stack=False)  # a timeout unwinds mid-search, so never search the caller's board
         s.line = [root_key]
         try:

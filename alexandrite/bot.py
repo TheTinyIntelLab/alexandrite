@@ -22,7 +22,9 @@ WEIGHTS = dict(
 )
 DEEP = 6  # candidates that get the full look at 1200 and below
 CAP = 50  # clamp so a found mate dominates without overflowing the softmax
-SECONDS = 1.5  # thinking time for the full look; it keeps the last depth it finished
+# Work allowed for the full look, about 1.5 s on a Ryzen AI 330. It keeps the last depth it finished.
+# A node count and not a clock, so a band plays the same on every machine, tuning included.
+NODES = 33_000
 
 
 def score(vec, weights):
@@ -80,7 +82,7 @@ class Bot:
         keep = DEEP + round((len(cands) - DEEP) * min(1.0, max(0.0, (self.elo - 1200) / 800)))
         deep = sorted(cands, key=lambda m: glance[m] + score(feats[m], weights), reverse=True)[:max(DEEP, keep)]
         plies = prof.horizon if careful else 1
-        seen = engine.scores(board, deep, plies, prof.breadth, settle, SECONDS)
+        seen = engine.scores(board, deep, plies, prof.breadth, settle, NODES)
         vals = [max(-CAP, min(CAP, seen[m] + score(feats[m], weights))) / prof.temperature for m in deep]
         top = max(vals)
         pick = rng.choices(deep, [math.exp(v - top) for v in vals])[0]
