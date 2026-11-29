@@ -19,7 +19,7 @@ These aren't style preferences. A pull request that breaks one gets closed.
 1. **Stockfish is a referee, never a teacher.** It grades moves (how much winning chance each move gave away) and nothing else. Don't fit any evaluation weight to Stockfish scores, don't train anything on them, don't use them to pick the bot's moves, and don't import `judge.py` from anything the bot runs at play time. Stockfish appears only in `judge.py`, `tune.py` and `calibrate.py`.
 2. **Strip engine output from game data.** Lichess broadcast games carry Stockfish evals in comments and `?!`/`??` marks computed from them. `fetch.py` strips both. If you add a data source, strip it there too.
 3. **A tuning pull request changes settings, not code.** It touches `alexandrite/foresight.py` (the band settings), `tuning.md` (the report) and `matches/` (band-vs-band games), and nothing else. If you find a bug or need a code change to finish, stop and put it in a separate pull request with its own explanation and tests.
-4. **Don't commit data or binaries.** No PGN or JSONL game files, no Stockfish, no `logs/`, no `.venv/`. Games live outside the repository (the script uses `..\fide-games`).
+4. **Don't commit data or binaries.** Keep downloaded games outside the repository (the script uses `..\fide-games`). Keep new replay PGNs, Stockfish, build artifacts, `logs/` and `.venv/` out of the commit. Publish match scores as Markdown.
 5. **Don't edit the tests to make them pass.** If a test fails after tuning, report it. The tests guard behaviour the bot depends on (for example, its mood mustn't jump on quiet moves).
 6. **Don't tune bands without real players behind them.** FIDE ratings start at 1400, so FIDE data has nothing for 1200 and below. Bands 100 to 800 were tuned on online games already. 2400 and 3000 are limited by the engine, so tuning them only maxes out every setting. The default is 1600 and 2000.
 7. **Commits:** short, lowercase, no trailing period, one logical change each (`tune 1600 and 2000 on fide classical games`). No `Co-Authored-By` trailers and no "Generated with" lines, in commits or the pull request.
@@ -114,18 +114,9 @@ The games come from the [Lichess broadcast database](https://database.lichess.or
 
 Be honest in the report, whatever the numbers say. A result that shows the limit is still a useful result.
 
-Measured before this brief was written (Stockfish 19 at depth 8, only 40 held-out positions per band, so rough):
+The [FIDE classical run](tuning.md) closed about a quarter of the held-out gap in average loss at both 1600 and 2000. It chose wider search, lower temperature and lower tactical recognition for both bands. Depth and breadth share a fixed node budget, so settings that look stronger in isolation can perform worse on the same positions.
 
-| Band | FIDE classical humans: loss / blunders | Bot: loss / blunders |
-| ---: | ---: | ---: |
-| 1600 | 2.5% / 0.0% | 6.1% / 5.0% |
-| 2000 | 1.5% / 0.0% | 6.1% / 0.0% |
-
-The bot gives away far more per move than FIDE classical players do. Earlier work found the same against grandmasters: at 2000 the bot gave away 6.8% per move, its engine picking alone gave away 4.9%, and the humans gave away 1 to 2.5%. So expect tuning to push 1600 and 2000 toward their strongest settings (low temperature, recognition near 1, more candidates and breadth) and still fall short, especially at 2000.
-
-Don't be surprised if a band's horizon goes down while its breadth goes up. The search is capped by a node budget, so a wider and shallower search can find more within the same work. A smoke run at 2000 did exactly that (horizon 5 to 4, breadth 6 to 7).
-
-Falling short is the most likely outcome, and it's still worth measuring properly with thousands of positions instead of 40. The report should say how much of the gap tuning closed and how much is left. If the "after" bot is still far weaker than the humans, say so plainly. The fix for that is a faster engine, which is a separate job.
+Report how much of the gap closed and how much remains. The FIDE run still left a gap above three percentage points at both bands.
 
 What a good result looks like:
 - the after check is closer to the humans than the before check at both bands;
@@ -151,11 +142,11 @@ Before a long run:
 How long it takes, measured here (see [Runbook](#runbook) for the steps):
 
 - **Measured on the maintainer's laptop** (Ryzen AI 330, 4 cores and 8 threads, 8 workers): one search round over all six settings at 2000, on 40 positions, with Stockfish at depth 10, took 4 minutes 45 seconds, including 40 seconds to read one month of games. That's about 20 seconds per settings trial for 40 positions.
-- **Estimated for the heavy run on a 14700K** with 24 workers: about 6 minutes per settings trial at 3,000 positions and depth 16. A band usually needs 30 to 50 trials before the search stops improving, so about 3 to 5 hours per band, and 8 to 12 hours for the whole run including the download, the two checks and the matches. `-HoursPerBand 10` is a safety cap, not a target.
+- **Measured on the 14700K** with 28 workers, 3,000 positions per band and depth 16: the search for both bands took 10 hours 34 minutes. The held-out check after tuning took another 1 hour 7 minutes. See the [run report](tuning.md) for the other steps.
 - **The same run on the Ryzen AI 330** would take about two days of the laptop doing nothing else. That's why it's running on your machine.
 - **The smoke run** should take 20 to 40 minutes on a 14700K.
 
-These are estimates from one small measurement. Put the real times in the report: the script records them in `logs\summary.md`.
+Record the actual times in the report. The script writes its timings to `logs\summary.md`.
 
 ## Runbook
 
@@ -195,7 +186,7 @@ Defaults:
 | `-CheckPositions` | `1500` | held-out positions per band for the before and after checks |
 | `-Depth` | `16` | Stockfish depth for grading (earlier tuning used 10) |
 | `-Rounds` | `8` | coordinate-search rounds, all six settings (`--every-setting`) |
-| `-HoursPerBand` | `10` | the most search time per band before it stops and keeps its best |
+| `-HoursPerBand` | `10` | search time allowed per band, checked between groups of trials |
 | `-Workers` | threads minus 4 | worker processes |
 | `-MatchGames` | `20` | games per band pairing in the final matches |
 | `-Data` | `..\fide-games` | where the games go, outside the repo |
@@ -214,14 +205,16 @@ At the end, `logs\summary.md` collects the machine details, the Stockfish versio
 
 ### 3. When something stops
 
-The tuner itself can't resume: if it dies partway through, the `tune` step starts again from the beginning. Everything else is cheap to repeat. Run one step with `-Step`, for example:
+The tuner saves its profiles when the search finishes. If `tune` stops earlier, restart that step from the beginning. A finished `before` check can be reused if the data and grading settings are the same. Run one step with `-Step`, for example:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tune.ps1 -Step tune
 powershell -ExecutionPolicy Bypass -File .\tune.ps1 -Step after
 ```
 
-Every single step first runs `setup` again (quick) so Stockfish is on the path.
+Every single step first runs `setup` again so Stockfish is on the path. Keep the same data and grading settings when resuming. Archive old logs before reusing their filenames. A summary can pick up an earlier run's tables, so check their timestamps and sample sizes.
+
+The search often goes hours without printing a line. Check the Python and Stockfish workers' CPU time before restarting a quiet run.
 
 ### 4. Running commands by hand
 
@@ -229,7 +222,7 @@ If you run `uv run python -m alexandrite.tune ...` yourself, set `$env:STOCKFISH
 
 ## The pull request
 
-Branch from `main` in your fork, for example `tune-fide-classical`. Commit:
+Pull `main` and create a branch for the PR, for example `tune-fide-classical`. Use a fork if you need one. Commit:
 
 - `alexandrite/foresight.py`, which the tune step rewrote;
 - `tuning.md`. The tuner writes its command and table there. Add, in plain prose:
@@ -237,11 +230,11 @@ Branch from `main` in your fork, for example `tune-fide-classical`. Commit:
   - the machine, Stockfish version and depth, workers, and how long each step took;
   - which settings ended at a limit;
   - an honest one-paragraph reading: how much of the gap to the humans closed, and what's left;
-- `matches/`, the new band matches.
+- A Markdown report under `matches/` with the new pairing scores.
 
-Then check `git status` and make sure nothing else is staged (no `logs\`, no game files, no `.engines\`). Title it something like `tune 1600 and 2000 on fide classical games`. In the body, paste the before/after tables, the match scores, and the test result line. No attribution lines.
+Run `uv build` and check `git status` before committing. Title the PR something like `tune 1600 and 2000 on fide classical games`. Include the held-out tables, match scores, and build and test results. No attribution lines.
 
-The maintainer will check it out, run the tests, and rerun the held-out check on their own copy of the FIDE games with fewer positions. Their numbers should land within about a point of yours.
+The maintainer can use a smaller held-out sample for a quick check. Reproducing the reported numbers takes the same game months, grading settings, and sample size.
 
 ## Troubleshooting
 

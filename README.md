@@ -108,7 +108,9 @@ Each game is saved as a replayable PGN, with the bot's mood after every move in 
 
 ## Results
 
-Latest band matches, 10 games per pairing with colours alternating. Every game is in [`matches/`](matches/results.md).
+The original band matches used 10 games per pairing with colours alternating. The [game replays](matches/results.md) and the preprint cover that run. See the [latest tuning report](tuning.md) for the FIDE classical experiment.
+
+The FIDE experiment cut held-out win chance loss from 7.3% to 6.2% at 1600 and from 7.8% to 6.5% at 2000. The 2000 band beat 1600 in the [follow-up matches](matches/fide-classical.md), while 2400 lost to 2000.
 
 | Pairing | Higher band's points | Score |
 | --- | ---: | ---: |
@@ -130,20 +132,20 @@ Bands 100 to 800 are tuned against 450 real chess.com games, with Stockfish only
 
 `alexandrite/fetch.py` pulls games through the [Citrine](https://github.com/RomanticTinkerer/citrine) API (Lichess GM accounts, plus PGN Mentor collections of Kasparov, Anand, Carlsen, Karpov, Fischer, Tal, Nakamura, Caruana, Ding, Gukesh and Morphy), and `alexandrite/tune.py` compares the bot with those players on the same positions. On classical GM games the bot at 2000 gives away 6.8% per move, against 1 to 2.5% for the humans and 4.9% for its own engine picking alone. The top bands aren't tuned, because the engine itself is the limit there.
 
-Thinking time is under 0.5 s per move up to 1600 and about 2.5 s at the top bands on a Ryzen AI 330. The search is capped by a node budget, not a clock, so a band plays the same moves on any machine.
+The search uses a node budget so a faster CPU finishes the same work sooner. The older profiles in the preprint took under 0.5 seconds per move up to 1600 and about 2.5 seconds at the top bands on a Ryzen AI 330.
 
 There's also an experimental learned evaluation, `alexandrite/net.py`: fixed piece values plus a small net (about 400K parameters) that learns everything positional from who went on to win 38,655 classical games. It never sees a Stockfish score. Training also asks that a quiet move barely change the score, so the bot's mood doesn't jump. It predicts results on held-out games a little better than the hand-written rules and runs three times faster, but it doesn't play better yet: on held-out grandmaster positions the bot gives away 6.7 to 7.1% per move with it, against 7.0 to 8.2% with the rules, which is within the noise. So it's off by default. Turn it on with `ALEXANDRITE_EVAL=net`, and retrain it with `uv run python -m alexandrite.train_net ../data/citrine/games.jsonl`.
 
 ## Limitations
 
-Band numbers are names for groups of settings and not measured ratings. Bands 100 to 800 match one player's mistake rates from mostly fast games (about half 10-minute and a third 1-minute), so they may not match slower play or other players. 1200 and 1600 have no human data of their own yet. The mood's constants are hand-set and untested against real people, low confidence has no direct effect on play (only the nervousness that comes with it does), and nervousness always hurts play, so the bot has no "a little tension helps" zone. In pure Python the engine reaches only 2 or 3 plies in 1.5 s, so it won't reach grandmaster strength. The browser game holds one shared game for every open tab.
+Band numbers are profile labels rather than measured ratings. Bands 100 to 800 match one player's mistake rates from mostly fast games (about half 10-minute and a third 1-minute), so they may play differently in slower games or against other players. The 1200 band still lacks enough human games for tuning. The mood's constants are hand-set and untested against real people. Low confidence affects play through nervousness, which always hurts play. The pure Python search limits the top bands, and the browser game holds one shared game across open tabs.
 
 ## Documentation and repository
 
 - `alexandrite/`: the engine, the mood, the browser game, UCI, band matches, fetching, tuning and the experimental evaluation net.
 - `paper/`: the preprint (`main.tex`, `references.bib` and the built `main.pdf`).
 - `tests/`: the test suite, run with `uv run pytest`.
-- `matches/`: PGNs and the results table from the latest band matches.
+- `matches/`: band match results and replays from the original run.
 - [`tuning.md`](tuning.md): the latest tuning run.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to tune the bands on your own machine and send the results.
 - `images/`: the badges and the overview diagram.
