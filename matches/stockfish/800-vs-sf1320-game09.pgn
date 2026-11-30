@@ -1,0 +1,10 @@
+[Event "alexandrite vs stockfish"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "9"]
+[White "alexandrite 800"]
+[Black "stockfish 1320"]
+[Result "0-1"]
+[Termination "checkmate"]
+
+1. Nc3 e5 2. Nf3 d5 3. d3 d4 4. Nb1 Qd6 5. Bg5 h6 6. Bh4 Qb6 7. Nxe5 Qxb2 8. Nxf7 Kxf7 9. Qd2 Qxa1 10. Qf4+ Bf5 11. Qxf5+ Nf6 12. Bxf6 Bb4+ 13. c3 Bxc3+ 14. Kd1 Qxb1# 0-1

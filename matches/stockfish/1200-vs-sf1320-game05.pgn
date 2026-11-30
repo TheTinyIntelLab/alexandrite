@@ -1,0 +1,10 @@
+[Event "alexandrite vs stockfish"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "5"]
+[White "alexandrite 1200"]
+[Black "stockfish 1320"]
+[Result "0-1"]
+[Termination "checkmate"]
+
+1. Nf3 d5 2. d4 e6 3. Bg5 Nf6 4. Bxf6 gxf6 5. Nc3 f5 6. a3 Bd7 7. e3 c5 8. Bb5 Qb6 9. dxc5 Qxc5 10. Be2 a6 11. O-O Nc6 12. Nxd5 exd5 13. c4 Bg7 14. cxd5 Ne5 15. Nxe5 Bxe5 16. Qd2 Qd6 17. f4 Bf6 18. Rfd1 a5 19. Bf3 h6 20. Rac1 Bg7 21. Qf2 a4 22. Rc8+ Bxc8 23. Qd2 Kf8 24. Qc2 Bf6 25. Kh1 h5 26. Re1 Rb8 27. Ra1 Kg7 28. Rc1 b6 29. Qc7 Qd8 30. Qxb8 Ba6 31. Qxd8 Rxd8 32. Rc6 Rb8 33. Rxf6 Kxf6 34. Bd1 Bb5 35. Bxh5 Ra8 36. d6 Rc8 37. h4 Bd7 38. Bf3 Re8 39. b4 axb3 40. Bd5 Rxe3 41. Bxb3 Rxb3 42. a4 Ra3 43. Kh2 b5 44. axb5 Bxb5 45. Kg1 Ra1+ 46. Kh2 Ra7 47. g3 Ra2+ 48. Kh1 Kg7 49. h5 Kf6 50. d7 Ke7 51. d8=Q+ Kxd8 52. h6 Ra6 53. h7 Rh6+ 54. Kg2 Bc6+ 55. Kg1 Ke7 56. h8=R Rxh8 57. Kf1 Bg2+ 58. Kxg2 Rh7 59. Kf1 Rh8 60. Kg2 Rg8 61. Kh2 Ke6 62. Kg2 Kf6 63. Kh2 Ke6 64. Kg2 Rc8 65. Kh1 f6 66. g4 fxg4 67. Kh2 Rc2+ 68. Kh1 Rc1+ 69. Kh2 Rc2+ 70. Kh1 g3 71. f5+ Kd5 72. Kg1 Rb2 73. Kh1 Rd2 74. Kg1 Kd4 75. Kf1 Rf2+ 76. Kg1 Kd3 77. Kh1 Rc2 78. Kg1 Rc4 79. Kg2 Rc2+ 80. Kg1 Ke4 81. Kf1 g2+ 82. Kg1 Kf3 83. Kh2 g1=R+ 84. Kxg1 Rc1+ 85. Kh2 Re1 86. Kh3 Ra1 87. Kh4 Rh1# 0-1

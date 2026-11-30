@@ -1,0 +1,10 @@
+[Event "alexandrite vs stockfish"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "4"]
+[White "stockfish 1320"]
+[Black "alexandrite 400"]
+[Result "1-0"]
+[Termination "checkmate"]
+
+1. e4 a5 2. Nf3 d6 3. Bc4 d5 4. Bxd5 Qxd5 5. exd5 Nf6 6. Nh4 Bg4 7. Nf3 Bxf3 8. Qxf3 Nxd5 9. b4 axb4 10. a3 Rxa3 11. Nxa3 bxa3 12. Qxd5 a2 13. Qb5+ c6 14. Qxb7 e5 15. Qxb8+ Ke7 16. Qb7+ Kd8 17. Qb8+ Ke7 18. Rxa2 g5 19. Qxe5+ Kd8 20. Qa5+ Ke7 21. c3 Kd7 22. Qf5+ Kc7 23. Qe5+ Bd6 24. Qxh8 h6 25. d3 Bxh2 26. Bf4+ Bxf4 27. Ra7+ Kb6 28. Qd4+ c5 29. Qf6+ Kxa7 30. Qe7+ Ka8 31. Rxh6 c4 32. Ra6+ Kb8 33. Rb6+ Kc8 34. Qb7+ Kd8 35. Qa8+ Kc7 36. Rb7+ Kd6 37. Qa6+ Kd5 38. Rb5# 1-0

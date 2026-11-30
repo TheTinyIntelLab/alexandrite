@@ -1,0 +1,10 @@
+[Event "alexandrite vs stockfish"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "6"]
+[White "stockfish 2400"]
+[Black "alexandrite 2400"]
+[Result "1/2-1/2"]
+[Termination "threefold repetition"]
+
+1. e4 d5 2. e5 Nc6 3. Nf3 Bf5 4. d4 Nb4 5. Na3 Nxc2+ 6. Nxc2 Bxc2 7. Qxc2 a6 8. Bd2 e6 9. h4 Qd7 10. h5 Qc6 11. Qxc6+ bxc6 12. b4 Rb8 13. a3 Rb6 14. Nh2 a5 15. Bd3 axb4 16. axb4 Bxb4 17. Ra2 c5 18. dxc5 Bxd2+ 19. Ke2 Rb2 20. Rxb2 Bc3 21. Rb8+ Kd7 22. Bb5+ c6 23. Rb7+ Kc8 24. Ba6 Bxe5 25. Nf3 Bc7 26. Ra7+ Kb8 27. h6 Nxh6 28. Rb7+ Kc8 29. Ra7+ Kb8 30. Rb7+ Kc8 31. Rhb1 Nf5 32. Ra7+ Kd8 33. Ra8+ Kd7 34. Rxh8 h6 35. Bc8+ Ke7 36. Kd1 d4 37. Ne1 g5 38. Nc2 Be5 39. Rb7+ Kf6 40. Ne1 Kg6 41. Rf8 Bd6 42. Rg8+ Kh7 43. cxd6 Nxd6 44. Rd7 Ne4 45. Rf8 Nc5 46. Rdd8 Kg7 47. Kc2 e5 48. g3 Ne6 49. Rg8+ Kf6 50. Rde8 Ng7 51. Rd8 Ne6 52. g4 Nxd8 53. Re8 Ne6 54. f3 Nc7 55. Rf8 Ke7 56. Rg8 Kd6 57. Rh8 Nd5 58. Kc1 Kc7 59. Ba6 Kb6 60. Bd3 c5 61. Be4 Nc3 62. Ng2 Nxe4 63. fxe4 Kc6 64. Rxh6+ Kd7 65. Rh2 c4 66. Ne1 c3 67. Kc2 f6 68. Nd3 Kd8 69. Rh1 Kc7 70. Rh7+ Kd8 71. Rf7 Ke8 72. Rc7 Kd8 73. Rh7 Ke8 74. Nc5 Kf8 75. Rb7 Kg8 76. Ne6 Kh8 77. Ra7 Kg8 78. Re7 Kh8 79. Rc7 Kg8 80. Re7 Kh8 81. Rb7 Kg8 1/2-1/2

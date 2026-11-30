@@ -1,0 +1,10 @@
+[Event "alexandrite vs stockfish"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "4"]
+[White "stockfish 2400"]
+[Black "alexandrite 2400"]
+[Result "1/2-1/2"]
+[Termination "threefold repetition"]
+
+1. d4 Nf6 2. g3 Nc6 3. Bg2 d5 4. Nc3 h6 5. a3 e5 6. e3 Bg4 7. Qd2 Ne4 8. Nxe4 exd4 9. f3 Be6 10. Nf2 dxe3 11. Qxe3 d4 12. Qd2 Bb4 13. axb4 Qe7 14. Kf1 Bc4+ 15. Ne2 Nxb4 16. b3 Qxe2+ 17. Qxe2+ Bxe2+ 18. Kxe2 Nxc2 19. Ra4 b5 20. Ra2 Nb4 21. Ra5 c6 22. Kd1 O-O 23. f4 Rfe8 24. Bf1 Nd5 25. Bd3 Kh8 26. Ba3 b4 27. Bb2 Nc3+ 28. Kc2 Re3 29. Ng4 Re6 30. Ne5 f6 31. Bxc3 dxc3 32. Nf7+ Kg8 33. Nxh6+ Kh8 34. Nf7+ Kg8 35. Nh6+ Kh8 36. Nf7+ Kg8 1/2-1/2
