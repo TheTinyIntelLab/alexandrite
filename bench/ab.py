@@ -12,6 +12,7 @@ import multiprocessing as mp
 import os
 import random
 import sys
+from contextlib import ExitStack
 from pathlib import Path
 
 import chess
@@ -38,41 +39,47 @@ def openings(data, n, seed=0):
     return out
 
 
-def _engine(tree, env, elo):
+def _engine(tree, env):
     e = dict(os.environ)
     e.update(env)
     e["PYTHONPATH"] = str(Path(tree).resolve())
-    eng = chess.engine.SimpleEngine.popen_uci([sys.executable, "-m", "alexandrite.play"], cwd=str(Path(tree).resolve()), env=e)
-    eng.configure({"UCI_Elo": elo})
-    return eng
+    return chess.engine.SimpleEngine.popen_uci([sys.executable, "-m", "alexandrite.play"], cwd=str(Path(tree).resolve()), env=e)
 
 
 def play_game(job):
     a, b, env_a, env_b, elo, opening, a_white, max_plies = job
-    ea, eb = _engine(a, env_a, elo), _engine(b, env_b, elo)
-    sf = chess.engine.SimpleEngine.popen_uci(os.environ["STOCKFISH"]) if os.environ.get("STOCKFISH") else None
     board = chess.Board()
     for m in opening:
         board.push_uci(m)
-    white, black = (ea, eb) if a_white else (eb, ea)
-    streak, result = 0, None
-    try:
+    streak, leader, result = 0, None, None
+    with ExitStack() as engines:
+        ea = engines.enter_context(_engine(a, env_a))
+        eb = engines.enter_context(_engine(b, env_b))
+        ea.configure({"UCI_Elo": elo})
+        eb.configure({"UCI_Elo": elo})
+        white, black = (ea, eb) if a_white else (eb, ea)
+        stockfish = os.environ.get("STOCKFISH")
+        sf = engines.enter_context(chess.engine.SimpleEngine.popen_uci(stockfish)) if stockfish else None
         while not board.is_game_over(claim_draw=True) and board.ply() < max_plies:
             eng = white if board.turn else black
             mv = eng.play(board, chess.engine.Limit(time=600)).move
             board.push(mv)
             if sf and board.ply() % 2 == 0:
                 sc = sf.analyse(board, chess.engine.Limit(nodes=20000))["score"].white().score(mate_score=10000)
-                streak = streak + 1 if abs(sc) > 600 else 0
+                if abs(sc) > 600:
+                    side = sc > 0
+                    streak = streak + 1 if side == leader else 1
+                    leader = side
+                else:
+                    streak, leader = 0, None
                 if streak >= 4:
-                    result = "1-0" if sc > 0 else "0-1"
+                    result = "1-0" if leader else "0-1"
                     break
+        for eng in (ea, eb, sf):
+            if eng:
+                eng.quit()
         if result is None:
             result = board.result(claim_draw=True) if board.is_game_over(claim_draw=True) else "1/2-1/2"
-    finally:
-        for e in (ea, eb, sf):
-            if e:
-                e.quit()
     s = {"1-0": 1.0, "0-1": 0.0, "1/2-1/2": 0.5}[result]
     score_a = s if a_white else 1 - s
     g = chess.pgn.Game.from_board(board)
