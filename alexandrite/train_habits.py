@@ -112,7 +112,6 @@ def main():
         return Xs, gi, t
 
     Xtr, gtr, ttr = split(~hold)
-    Xte, gte, tte = split(hold)
 
     def nll(w, Xs, gi, t, l2):
         z = Xs @ w
@@ -140,7 +139,9 @@ def main():
 
     print(f"{n_pos} positions ({hold.sum()} held out), {habits.N} weights")
     print(f"train loss {nll(w, Xtr, gtr, ttr, 0)[0]:.4f} top1 {top1(Xtr, gtr, ttr):.3f}")
-    print(f"held-out loss {nll(w, Xte, gte, tte, 0)[0]:.4f} top1 {top1(Xte, gte, tte):.3f}")
+    if hold.any():
+        Xte, gte, tte = split(hold)
+        print(f"held-out loss {nll(w, Xte, gte, tte, 0)[0]:.4f} top1 {top1(Xte, gte, tte):.3f}")
     np.savez_compressed(a.out, w=w.astype(np.float32))
 
 

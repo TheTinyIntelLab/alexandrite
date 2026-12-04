@@ -86,6 +86,8 @@ def main():
     a = ap.parse_args()
     X, y, g = load(a.positions)
     hold = (g % 10) == 0
+    if not (~hold).any():
+        ap.error("no training positions remain after the held-out split")
     w0 = np.array(rules.weights_vector(rules.HAND_SET))
     e0 = X @ w0
     ks = np.linspace(0.1, 2.0, 191)
