@@ -20,15 +20,15 @@
 
 <p align="center"><a href="paper/main.pdf">Read the research preprint</a></p>
 
-Alexandrite plays chess like a person of a chosen Elo. Engines like Maia learn to predict the moves people play. Alexandrite tries to model how they think instead: it has a shallow search of its own, a few human habits of attention, and a mood made of four numbers (confidence, nervousness, risk and respect) that reacts to every move. It has no trained model and it never asks Stockfish what to play.
+Alexandrite plays chess like a person of a chosen Elo. Engines like Maia learn to predict the moves people play. Alexandrite tries to model how they think instead: it has a shallow search of its own, a few human habits of attention, and a mood made of four numbers (confidence, nervousness, risk and respect) that reacts to every move. Its only learned parts are small and readable: evaluation weights fitted to who won FIDE classical games, and a logistic move-habit prior fitted to human games. It never asks Stockfish what to play.
 
 ## How it works
 
 <img src="images/overview.svg" alt="The engine scores moves, the vectors bend that score, and a softmax picks. Every move, the player's and the bot's own, is judged and fed back into the vectors." width="100%">
 
-1. `engine.py` is the bot's own judgement. It scores a position by hand-written rules (material, piece placement and mobility, passed, doubled and isolated pawns, rook files, king safety, the bishop pair) and searches ahead with alpha-beta, settling captures at the end of each line.
+1. `engine.py` is the bot's own judgement. It scores a position with named rules (material, piece placement and mobility, passed, doubled and isolated pawns, rook files, king safety, the bishop pair) whose weights are fitted to game results (`rules.py`, `tune_rules.py`), and searches ahead with alpha-beta, settling captures at the end of each line. Inside the band's short list it uses standard search refinements (principal variation search, late move reductions, null move, check extensions, history ordering), so the same node budget looks deeper.
 2. `foresight.py` sets how the bot uses that engine at its Elo: how many plies it looks ahead, how many replies it tries, how often it spots a fork or pin, how often it bothers to check what the opponent can do back, and how random its final pick is.
-3. `bot.py` lists candidate moves in the order people notice them, glances at each, searches a shortlist and picks with a softmax. `tactics.py` and `features.py` add personality on top of the engine score: threats, tactics, king safety, activity, structure, sharpness and trades.
+3. `bot.py` lists candidate moves in the order people notice them, glances at each, searches a shortlist and picks with a softmax. `tactics.py` and `features.py` add personality on top of the engine score: threats, tactics, king safety, activity, structure, sharpness and trades. `habits.py` adds a learned pull toward the moves people of that rating play, applied only when the bot actually checked the reply.
 4. `state.py` holds the mood. After every move, the player's and its own, the bot judges the move with its own engine, at its own depth and with its band's noise, so a weak bot misjudges and its feelings follow what it believes happened.
 
 Stockfish only grades moves in the developer tools (`judge.py`, `calibrate.py`, `tune.py`). Nothing the bot runs at play time imports it, and no evaluation weight is fitted to it.
@@ -107,6 +107,8 @@ uv run python -m alexandrite.match 100 400 800 1200 1600 2000 --games 10 --out m
 Each game is saved as a replayable PGN, with the bot's mood after every move in the move comments. `matches/results.md` lists who won every game and each pairing's score. To anchor bands against limited Stockfish, run `uv run python -m alexandrite.calibrate 1200 1600`.
 
 ## Results
+
+Benchmark suites (Bratko-Kopec, Win at Chess, ECM, STS, ChessBench puzzles, human move matching) before and after the search, evaluation and habit changes are in [benchmarks.md](benchmarks.md), with A/B games against the previous version.
 
 The original band matches used 10 games per pairing with colours alternating. The [game replays](matches/results.md) and the preprint cover that run. See the [latest tuning report](tuning.md) for the FIDE classical experiment.
 
