@@ -9,7 +9,7 @@ and with its own band's noise, and the state moves with what it sees.
 import math
 import random
 
-from . import engine
+from . import engine, habits
 from .features import NAMES, all_features
 from .foresight import noticed, profile, salient
 from .state import State, bend
@@ -25,6 +25,10 @@ CAP = 50  # clamp so a found mate dominates without overflowing the softmax
 # Work allowed for the full look, about 1.5 s on a Ryzen AI 330. It keeps the last depth it finished.
 # A node count and not a clock, so a band plays the same on every machine, tuning included.
 NODES = 33_000
+HABIT_ORDER = True  # order the candidates by the learned habits instead of shuffling the quiet ones (worth +28/750 human matches at 1200)
+HABIT_BETA = 1.5  # weight of the habit log-odds in the final softmax (logits, not pawns)
+HABIT_GLANCE = 0.0  # pawns per habit logit when shortlisting after the glance
+WINDOW = 3.0  # pawns below the best move that still get an exact score, before temperature widens it
 
 
 def score(vec, weights):
@@ -73,17 +77,33 @@ class Bot:
             prof, weights = bend(prof, weights, self.state, self.elo, NAMES)
         careful = rng.random() < prof.safety_check  # otherwise it skips "what can they do back?"
         feats = all_features(board, sees=lambda t: noticed(rng, prof, t))
-        cands = salient(board, rng)[: prof.candidates]
+        prior = None
+        model = habits.get() if (HABIT_ORDER or HABIT_BETA or HABIT_GLANCE) else None
+        if model:
+            prior = model.logits(board, self.elo)
+        cands = salient(board, rng, prior if HABIT_ORDER else None)[: prof.candidates]
         settle = careful and prof.horizon >= 3
         # The glance settles captures whenever the full look does: an unsettled glance loves grabbing
         # defended pieces and threw good moves out before the full look ever saw them.
         glance = engine.scores(board, cands, 1, settle=settle)
         # Weak players shortlist a few moves; from 1200 up the shortlist grows to every candidate at 2000.
         keep = DEEP + round((len(cands) - DEEP) * min(1.0, max(0.0, (self.elo - 1200) / 800)))
-        deep = sorted(cands, key=lambda m: glance[m] + score(feats[m], weights), reverse=True)[:max(DEEP, keep)]
+        hg = HABIT_GLANCE if prior else 0.0
+        deep = sorted(cands, key=lambda m: glance[m] + score(feats[m], weights) + (hg * prior[m] if hg else 0.0),
+                      reverse=True)[:max(DEEP, keep)]
         plies = prof.horizon if careful else 1
-        seen = engine.scores(board, deep, plies, prof.breadth, settle, NODES)
-        vals = [max(-CAP, min(CAP, seen[m] + score(feats[m], weights))) / prof.temperature for m in deep]
+        # Moves far enough below the best get no weight in the softmax, so the search only has to
+        # prove they are worse, not by how much. The window widens with temperature.
+        seen = engine.scores(board, deep, plies, prof.breadth, settle, NODES, window=WINDOW + 15 * prof.temperature)
+        # Scores relative to the best move before clamping: two mates (or a mate and a move only proved
+        # worse than it) must not both clamp to CAP and tie.
+        best = max(seen[m] for m in deep)
+        vals = [max(-CAP, min(CAP, seen[m] - best + score(feats[m], weights))) / prof.temperature for m in deep]
+        # Habit pulls toward the moves people play; a nervous, hotter bot leans on it more. Only when
+        # the bot looked for the reply: habits know "that square is covered", and adding them after a
+        # skipped safety check would quietly undo the blunders a shaken mood is meant to cause.
+        if prior and HABIT_BETA and careful:
+            vals = [v + HABIT_BETA * prior[m] for v, m in zip(vals, deep)]
         top = max(vals)
         pick = rng.choices(deep, [math.exp(v - top) for v in vals])[0]
         board.push(pick)

@@ -43,8 +43,10 @@ def profile(elo):
     return Profile(round(v[0]), round(v[1]), v[2], v[3], round(v[4]), v[5])
 
 
-def salient(board, rng=None):
-    """Legal moves in the order a human notices them: captures, checks, saving a piece, the rest."""
+def salient(board, rng=None, prior=None):
+    """Legal moves in the order a human notices them: captures, checks, saving a piece, the rest.
+    With `prior` (habit log-odds per move, habits.py), moves inside each group are ordered by how
+    likely a person is to play them, with a little noise, instead of at random."""
     loose = set(hanging(board, board.turn))
 
     def key(m):
@@ -61,6 +63,9 @@ def salient(board, rng=None):
         return 0
 
     moves = list(board.legal_moves)
+    if prior:
+        noise = {m: (rng.gauss(0, 0.5) if rng else 0.0) for m in moves}
+        return sorted(moves, key=lambda m: (key(m), -(prior[m] + noise[m])))
     if rng:
         rng.shuffle(moves)  # quiet moves tie at 0, so their order is random
     return sorted(moves, key=key)
