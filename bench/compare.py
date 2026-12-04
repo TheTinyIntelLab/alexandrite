@@ -4,6 +4,7 @@
 """
 import csv
 import sys
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ORDER = ("bk", "wac", "ecm", "sts", "puzzles", "human")
@@ -12,7 +13,8 @@ NAMES = {"bk": "Bratko-Kopec", "wac": "Win at Chess", "ecm": "ECM", "sts": "STS 
 
 
 def load(folder):
-    out = {}
+    scores = Counter()
+    samples = defaultdict(Counter)
     for s in ORDER:
         p = Path(folder) / f"{s}.csv"
         if not p.exists():
@@ -20,9 +22,9 @@ def load(folder):
         with p.open(newline="") as csv_file:
             for r in csv.DictReader(csv_file):
                 k = (s, int(r["elo"]))
-                a, n = out.get(k, (0, 0))
-                out[k] = (a + int(r["score"]), n + 1)
-    return out
+                scores[k] += int(r["score"])
+                samples[k][r["id"]] += 1
+    return {k: (score, samples[k]) for k, score in scores.items()}
 
 
 def main():
@@ -30,21 +32,33 @@ def main():
     sf = load(sys.argv[3]) if len(sys.argv) > 3 else {}
     print("| Benchmark | Setting | Before | After | Change |" + (" Stockfish 19 |" if sf else ""))
     print("| --- | --- | ---: | ---: | ---: |" + (" ---: |" if sf else ""))
+    incomplete = False
+    settings = base.keys() | new.keys()
     for s in ORDER:
-        for (ss, elo) in sorted(k for k in new if k[0] == s):
-            if (ss, elo) not in base:
-                continue
-            (b, n), (a, after_n) = base[(ss, elo)], new[(ss, elo)]
-            if after_n != n:
-                raise SystemExit(f"{NAMES[s]} at {elo}: before has {n} positions, after has {after_n}")
-            top = 10 * n if s == "sts" else n
+        for key in sorted(k for k in settings if k[0] == s):
+            elo = key[1]
             setting = "player's rating" if elo == 0 else str(elo)
+            if key not in base or key not in new:
+                missing = "before" if key not in base else "after"
+                print(f"{NAMES[s]} at {setting}: missing from {missing}", file=sys.stderr)
+                incomplete = True
+                continue
+            (b, before_ids), (a, after_ids) = base[key], new[key]
+            if before_ids != after_ids:
+                print(f"{NAMES[s]} at {setting}: before and after position IDs differ "
+                      f"({before_ids.total()} before, {after_ids.total()} after)", file=sys.stderr)
+                incomplete = True
+                continue
+            n = before_ids.total()
+            top = 10 * n if s == "sts" else n
             ref = ""
             if sf:
-                v = next((sf[k] for k in sf if k[0] == s), None)
-                ref = f" {v[0]}/{10 * v[1] if s == 'sts' else v[1]} |" if v else " |"
+                score = next((score for (suite, _), (score, ids) in sf.items()
+                              if suite == s and ids == before_ids), None)
+                ref = f" {score}/{top} |" if score is not None else " |"
             print(f"| {NAMES[s]} | {setting} | {b}/{top} | {a}/{top} | {a - b:+d} |{ref}")
+    return int(incomplete)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

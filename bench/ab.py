@@ -2,8 +2,9 @@
 
     uv run python bench/ab.py --a ../baseline --b . --elo 3000 --pairs 20 --out results/ab.pgn
 
-Each opening (8 plies from a real game) is played twice, colours swapped. Stockfish only adjudicates
-long-decided games (both sides' score past 6 pawns for 8 plies in a row) to save time; it never plays.
+Each opening (8 plies from a real game) is played twice, colours swapped. Adjudication uses one
+White-relative Stockfish score on even plies only. It declares a winner after the same side leads
+by more than 600 centipawns for four consecutive checks.
 """
 import argparse
 import csv
