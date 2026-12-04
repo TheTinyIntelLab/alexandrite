@@ -44,6 +44,7 @@ def move_features(board, elo=1500):
     mg = min(24, chess.popcount(board.knights | board.bishops) + 2 * chess.popcount(board.rooks)
              + 4 * chess.popcount(board.queens)) / 24
     out = {}
+    before = len(hanging(board, not me))
     for m in board.legal_moves:
         pt = board.piece_type_at(m.from_square)
         f, t = _rel(m.from_square, me), _rel(m.to_square, me)
@@ -89,7 +90,6 @@ def move_features(board, elo=1500):
         check = board.gives_check(m)
         if check:
             flags["check"] = 1
-        before = len(hanging(board, not me))
         board.push(m)
         mine_loose = hanging(board, me)
         if mine_loose:
