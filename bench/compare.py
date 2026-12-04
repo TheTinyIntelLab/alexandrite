@@ -17,10 +17,11 @@ def load(folder):
         p = Path(folder) / f"{s}.csv"
         if not p.exists():
             continue
-        for r in csv.DictReader(open(p)):
-            k = (s, int(r["elo"]))
-            a, n = out.get(k, (0, 0))
-            out[k] = (a + int(r["score"]), n + 1)
+        with p.open(newline="") as csv_file:
+            for r in csv.DictReader(csv_file):
+                k = (s, int(r["elo"]))
+                a, n = out.get(k, (0, 0))
+                out[k] = (a + int(r["score"]), n + 1)
     return out
 
 
@@ -33,7 +34,9 @@ def main():
         for (ss, elo) in sorted(k for k in new if k[0] == s):
             if (ss, elo) not in base:
                 continue
-            (b, n), (a, _) = base[(ss, elo)], new[(ss, elo)]
+            (b, n), (a, after_n) = base[(ss, elo)], new[(ss, elo)]
+            if after_n != n:
+                raise SystemExit(f"{NAMES[s]} at {elo}: before has {n} positions, after has {after_n}")
             top = 10 * n if s == "sts" else n
             setting = "player's rating" if elo == 0 else str(elo)
             ref = ""
