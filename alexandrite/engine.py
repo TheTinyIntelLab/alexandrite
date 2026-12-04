@@ -137,6 +137,7 @@ evaluate = _evaluator()
 
 
 EXACT, LOWERBOUND, UPPERBOUND = 0, 1, 2
+PROBE_WIDTH = 1e-6
 MATE_PLIES = 200  # a mate n plies from the root scores MATE + MATE_PLIES - n, so shorter mates score higher
 # Search improvements, each one can be switched off by name for ablation: ALEXANDRITE_OFF=lmr,null
 OFF = set(filter(None, os.environ.get("ALEXANDRITE_OFF", "").split(",")))
@@ -284,10 +285,11 @@ class Search:
             alpha = max(alpha, stand)
             moves = list(board.generate_legal_captures())
             if self.qprune and "qprune" not in OFF:
-                # skip captures that lose material, or that can't lift the score to alpha even if free
+                # Keep forcing captures. Prune the rest if they lose material or cannot reach alpha.
                 moves = [m for m in moves if m.promotion or (
                     _good_capture(board, m)
-                    and stand + VALUE[board.piece_type_at(m.to_square) or chess.PAWN] + 1.0 > alpha)]
+                    and stand + VALUE[board.piece_type_at(m.to_square) or chess.PAWN] + 1.0 > alpha
+                ) or board.gives_check(m)]
         best = -INF if in_check else alpha
         for m in _order(board, moves):
             board.push(m)
@@ -335,7 +337,8 @@ class Search:
         if not moves:
             return _mated(ply) if in_check else 0.0
 
-        pv = beta - alpha > 1e-6
+        # Probes are formed from either endpoint. Repeating those operations avoids subtraction rounding.
+        pv = beta > alpha + PROBE_WIDTH and alpha < beta - PROBE_WIDTH
         # Null move: if passing still leaves us above beta, a real move will too. Not in check, not
         # with only pawns (zugzwang), and never two in a row.
         if ("null" not in OFF and null_ok and not pv and not in_check and depth >= 3
@@ -344,7 +347,7 @@ class Search:
             board.push(chess.Move.null())
             self.line.append(key)
             try:
-                v = -self.value(board, depth - 1 - r, -beta, -beta + 1e-6, ply + 1, null_ok=False)
+                v = -self.value(board, depth - 1 - r, -beta, -beta + PROBE_WIDTH, ply + 1, null_ok=False)
             finally:
                 self.line.pop()
                 board.pop()
@@ -371,7 +374,7 @@ class Search:
                     r = 0
                     if "lmr" not in OFF and quiet and i >= 3 and depth >= 3 and not in_check and not gives_check:
                         r = 1 + (i >= 6 and depth >= 5)
-                    v = -self.value(board, d - r, -alpha - 1e-6, -alpha, ply + 1)
+                    v = -self.value(board, d - r, -alpha - PROBE_WIDTH, -alpha, ply + 1)
                     if v > alpha and (r or v < beta):  # it might be better: look again, full depth and window
                         v = -self.value(board, d, -beta, -alpha, ply + 1)
                 board.pop()
