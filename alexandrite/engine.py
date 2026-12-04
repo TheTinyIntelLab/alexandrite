@@ -124,16 +124,48 @@ def handwritten(board):
 
 
 def _evaluator():
+    if os.environ.get("ALEXANDRITE_EVAL") == "v0":  # the original hand-set rules, kept for comparison
+        return handwritten
     if os.environ.get("ALEXANDRITE_EVAL") == "net":
         from . import net  # numpy only loads when the net is asked for
         return net.Net.load()
-    return handwritten
+    from . import rules
+    return rules.evaluate
 
 
 evaluate = _evaluator()
 
 
 EXACT, LOWERBOUND, UPPERBOUND = 0, 1, 2
+MATE_PLIES = 200  # a mate n plies from the root scores MATE + MATE_PLIES - n, so shorter mates score higher
+# Search improvements, each one can be switched off by name for ablation: ALEXANDRITE_OFF=lmr,null
+OFF = set(filter(None, os.environ.get("ALEXANDRITE_OFF", "").split(",")))
+ON = set(filter(None, os.environ.get("ALEXANDRITE_ON", "").split(",")))  # experiments that lost, kept to rerun
+# Pruning losing captures in the capture search only pays where the node budget binds (deep looks).
+# A shallow look (the 1200 band and below looks 3 plies) finds sacrifices only in the capture search,
+# and pruning them there cost a quarter of the ECM positions at 1200.
+QPRUNE_FROM = 5
+
+
+def _mated(ply):
+    return -(MATE + MATE_PLIES - ply)
+
+
+def _to_tt(score, ply):
+    """Mate scores go into the table relative to the node, so they read back right from any depth."""
+    if score >= MATE:
+        return score + ply
+    if score <= -MATE:
+        return score - ply
+    return score
+
+
+def _from_tt(score, ply):
+    if score >= MATE:
+        return score - ply
+    if score <= -MATE:
+        return score + ply
+    return score
 
 
 def _history(board):
@@ -144,7 +176,48 @@ def _history(board):
     return h
 
 
-def _order(board, moves, tt_move=None, killers=()):
+def _cheap_attacker(board, m):
+    return VALUE[board.piece_type_at(m.from_square)] or 0.5  # the king counts as a cheap capturer
+
+
+def _good_capture(board, m):
+    """A capture that doesn't obviously lose material: the victim is worth at least the capturer,
+    or nobody defends it. A cheap stand-in for static exchange evaluation."""
+    victim = board.piece_type_at(m.to_square) or chess.PAWN  # en passant
+    if VALUE[victim] >= _cheap_attacker(board, m) - 0.25:
+        return True
+    return not board.is_attacked_by(not board.turn, m.to_square)
+
+
+def _order(board, moves, tt_move=None, killers=(), history=None):
+    """TT move first, then winning captures and promotions (MVV-LVA), killer moves, the other
+    captures, then quiet moves by history."""
+    if "order" in OFF:
+        return _order_old(board, moves, tt_move, killers)
+    turn = board.turn
+
+    def key(m):
+        if m == tt_move:
+            return -1e9
+        if m.promotion:
+            return -1e7 - VALUE[m.promotion]
+        if board.is_capture(m):
+            victim = board.piece_type_at(m.to_square) or chess.PAWN
+            mvv = 10 * VALUE[victim] - _cheap_attacker(board, m)
+            # losing-looking captures still come before quiet moves: with a short list (breadth) a
+            # sacrifice put last is never searched at all
+            return (-1e6 if _good_capture(board, m) else -5e4) - mvv
+        if killers:
+            if m == killers[0]:
+                return -1e5
+            if len(killers) > 1 and m == killers[1]:
+                return -9e4
+        h = history.get((turn, m.from_square, m.to_square), 0) if history is not None else 0
+        return -h - 0.01 * _centre(m.to_square)
+    return sorted(moves, key=key)
+
+
+def _order_old(board, moves, tt_move=None, killers=()):
     """TT move first, then killer moves (2 per ply), then the existing MVV-LVA order."""
     def key(m):
         if m == tt_move:
@@ -167,31 +240,41 @@ class _Timeout(Exception):
     pass
 
 
+def _has_pieces(board, color):
+    return bool(board.occupied_co[color] & ~(board.pawns | board.kings))
+
+
 class Search:
     """One search with a node budget. `breadth` caps moves per inner node, like a human's short list.
-    `settle` resolves captures at the leaves; without it the searcher stops mid-trade."""
+    `settle` resolves captures at the leaves; without it the searcher stops mid-trade.
+
+    Inside that short list it uses standard alpha-beta refinements: principal variation search,
+    late move reductions, null-move pruning, check extensions, a history table for quiet moves and
+    pruning of losing captures in the capture search. Each is listed in OFF by name."""
 
     def __init__(self, breadth=None, settle=True, budget=None, history=None, use_tt=True):
         self.breadth, self.settle, self.budget = breadth, settle, budget
         self.nodes = 0
         self.tt = {}
         self.killers = {}
+        self.hist = {}
         self.history = set(history) if history else set()
         self.line = []
         self.use_tt = use_tt
+        self.qprune = True
 
     def _tick(self):
         self.nodes += 1
         if self.budget and self.nodes > self.budget:
             raise _Timeout
 
-    def quiesce(self, board, alpha, beta, plies=4):
+    def quiesce(self, board, alpha, beta, plies=4, ply=0):
         self._tick()
         in_check = board.is_check()
         if in_check:  # no standing pat in check: every evasion is looked at
             moves = list(board.legal_moves)
             if not moves:
-                return -MATE
+                return _mated(ply)
             if plies == 0:
                 return evaluate(board)
         else:
@@ -200,23 +283,31 @@ class Search:
                 return stand
             alpha = max(alpha, stand)
             moves = list(board.generate_legal_captures())
+            if self.qprune and "qprune" not in OFF:
+                # skip captures that lose material, or that can't lift the score to alpha even if free
+                moves = [m for m in moves if m.promotion or (
+                    _good_capture(board, m)
+                    and stand + VALUE[board.piece_type_at(m.to_square) or chess.PAWN] + 1.0 > alpha)]
         best = -INF if in_check else alpha
         for m in _order(board, moves):
             board.push(m)
-            v = -self.quiesce(board, -beta, -max(alpha, best), plies - 1)
+            v = -self.quiesce(board, -beta, -max(alpha, best), plies - 1, ply + 1)
             board.pop()
             best = max(best, v)
             if best >= beta:
                 break
         return best
 
-    def value(self, board, depth, alpha=-INF, beta=INF, ply=0):
+    def value(self, board, depth, alpha=-INF, beta=INF, ply=0, null_ok=True):
         """Score of `board` for the side to move after `depth` plies."""
         self._tick()
+        in_check = board.is_check()
+        if in_check and depth > 0 and ply < 2 * MATE_PLIES // 10 and "checkext" not in OFF:
+            depth += 1  # a check is forcing: look one ply further so the reply is always seen
         if depth <= 0:
             if not any(board.generate_legal_moves()):  # a leaf can still be mate or stalemate
-                return -MATE if board.is_check() else 0.0
-            return self.quiesce(board, alpha, beta) if self.settle else evaluate(board)
+                return _mated(ply) if in_check else 0.0
+            return self.quiesce(board, alpha, beta, ply=ply) if self.settle else evaluate(board)
         if board.is_insufficient_material() or board.halfmove_clock >= 100:
             return 0.0
 
@@ -229,6 +320,7 @@ class Search:
         tt_move = None
         if tt_entry:
             tt_depth, tt_score, tt_flag, tt_move = tt_entry
+            tt_score = _from_tt(tt_score, ply)
             if tt_depth >= depth:
                 if tt_flag == EXACT:
                     return tt_score
@@ -241,10 +333,26 @@ class Search:
 
         moves = list(board.legal_moves)
         if not moves:
-            return -MATE - depth if board.is_check() else 0.0
+            return _mated(ply) if in_check else 0.0
+
+        pv = beta - alpha > 1e-6
+        # Null move: if passing still leaves us above beta, a real move will too. Not in check, not
+        # with only pawns (zugzwang), and never two in a row.
+        if ("null" not in OFF and null_ok and not pv and not in_check and depth >= 3
+                and beta < MATE and _has_pieces(board, board.turn) and evaluate(board) >= beta):
+            r = 2 + (depth >= 6)
+            board.push(chess.Move.null())
+            self.line.append(key)
+            try:
+                v = -self.value(board, depth - 1 - r, -beta, -beta + 1e-6, ply + 1, null_ok=False)
+            finally:
+                self.line.pop()
+                board.pop()
+            if v >= beta:
+                return beta
 
         killers = self.killers.get(ply, ())
-        moves = _order(board, moves, tt_move=tt_move, killers=killers)
+        moves = _order(board, moves, tt_move=tt_move, killers=killers, history=self.hist)
         if self.breadth:
             moves = moves[: self.breadth]
 
@@ -252,52 +360,85 @@ class Search:
         best = -INF
         best_move = moves[0]
         try:
-            for m in moves:
+            for i, m in enumerate(moves):
+                quiet = not (board.is_capture(m) or m.promotion)
+                gives_check = quiet and i >= 3 and board.gives_check(m)
                 board.push(m)
-                v = -self.value(board, depth - 1, -beta, -alpha, ply + 1)
+                d = depth - 1
+                if i == 0 or "pvs" in OFF:
+                    v = -self.value(board, d, -beta, -alpha, ply + 1)
+                else:
+                    r = 0
+                    if "lmr" not in OFF and quiet and i >= 3 and depth >= 3 and not in_check and not gives_check:
+                        r = 1 + (i >= 6 and depth >= 5)
+                    v = -self.value(board, d - r, -alpha - 1e-6, -alpha, ply + 1)
+                    if v > alpha and (r or v < beta):  # it might be better: look again, full depth and window
+                        v = -self.value(board, d, -beta, -alpha, ply + 1)
                 board.pop()
                 if v > best:
                     best = v
                     best_move = m
                 alpha = max(alpha, v)
                 if alpha >= beta:
-                    if not board.is_capture(m):
+                    if quiet:
                         k = self.killers.setdefault(ply, [None, None])
                         if m != k[0]:
                             k[1], k[0] = k[0], m
+                        hk = (board.turn, m.from_square, m.to_square)
+                        self.hist[hk] = self.hist.get(hk, 0) + depth * depth
                     break
         finally:
             self.line.pop()
 
         if self.use_tt:
-            # ponytail: dict TT with periodic clear, 2-bucket replacement table if cache thrashing occurs
             flag = EXACT if alpha_orig < best < beta else (LOWERBOUND if best >= beta else UPPERBOUND)
             if len(self.tt) >= 500_000:
                 self.tt.clear()
-            self.tt[key] = (depth, best, flag, best_move)
+            self.tt[key] = (depth, _to_tt(best, ply), flag, best_move)
         return best
 
 
-def scores(board, moves, plies, breadth=None, settle=True, nodes=None, use_tt=True):
+def scores(board, moves, plies, breadth=None, settle=True, nodes=None, use_tt=True, window=None):
     """{move: score for the mover} looking `plies` plies ahead, counting the move itself.
     Deepens one ply at a time and keeps the last full pass if it runs past `nodes` more nodes.
-    Nodes, not seconds, so the same position gets the same search on a fast machine or a slow one."""
+    Nodes, not seconds, so the same position gets the same search on a fast machine or a slow one.
+
+    With `window` (pawns), only moves within `window` of the best get an exact score; the rest are
+    proved worse than best - window and get that bound. The bot's softmax gives such moves no weight
+    anyway, and the nodes saved buy depth. Without it every move is scored exactly (judging needs that)."""
     s = Search(breadth, settle, history=_history(board), use_tt=use_tt)
+    s.qprune = plies >= QPRUNE_FROM
     root_key = chess.polyglot.zobrist_hash(board)
     out = {}
+    if "window" in OFF:
+        window = None
     for d in range(1, max(1, plies) + 1):
         if d == 2 and nodes:  # the first pass always finishes, so there is always an answer
             s.budget = s.nodes + nodes
         work = board.copy(stack=False)  # a timeout unwinds mid-search, so never search the caller's board
         s.line = [root_key]
+        done = {}
         try:
-            done = {}
+            best = -INF
             for m in moves:
                 work.push(m)
-                done[m] = -s.value(work, d - 1, ply=1)
+                if window is None or best <= -INF:
+                    v = -s.value(work, d - 1, ply=1)
+                else:
+                    floor = best - window
+                    v = -s.value(work, d - 1, -INF, -floor, ply=1)
+                    v = max(v, floor - 1e-3) if v <= floor else v  # a bound: worse than the floor
                 work.pop()
+                done[m] = v
+                best = max(best, v)
             out = done
         except _Timeout:
+            # an unfinished pass still helps if it finished the old best move: anything it scored
+            # better than that is a real improvement
+            if "partial" not in OFF and out and done and moves[0] in done:
+                merged = dict(out)
+                merged.update(done)
+                out = merged
             break
         moves = sorted(moves, key=lambda m: out.get(m, -INF), reverse=True)
     return out
@@ -305,7 +446,9 @@ def scores(board, moves, plies, breadth=None, settle=True, nodes=None, use_tt=Tr
 
 def position(board, plies, breadth=None):
     """How good the position looks to the side to move after `plies` plies, captures settled."""
-    return Search(breadth, True, history=_history(board)).value(board, plies)
+    s = Search(breadth, True, history=_history(board))
+    s.qprune = plies >= QPRUNE_FROM
+    return s.value(board, plies)
 
 
 def judge(board, move, plies, breadth=None):
