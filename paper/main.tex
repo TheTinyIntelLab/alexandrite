@@ -13,33 +13,33 @@
 
 \title{Alexandrite: a chess engine that plays from a mood}
 \author{Animesh Singh\\The Tiny Intelligence Lab}
-\date{November 2026}
+\date{December 2026}
 \renewcommand{\shorttitle}{Alexandrite: a chess engine that plays from a mood}
-\renewcommand{\undertitle}{Alexandrite v0.1.0 preprint draft}
+\renewcommand{\undertitle}{Alexandrite v0.1.0 preprint draft, revised December 2026}
 \hypersetup{pdfauthor={Animesh Singh},pdftitle={Alexandrite: a chess engine that plays from a mood},pdfsubject={Human-like game playing},pdfkeywords={chess, human-like play, emotion, bounded search, prospect theory}}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Most human-like chess engines learn to predict the moves people play. Alexandrite instead models how a person of a given rating thinks: a shallow search of its own, a few habits of attention, and a four-part mood (confidence, nervousness, risk and respect) that reacts to every move as the bot's own engine judges it. Stockfish is used only as an outside referee and never shapes play. We describe the design, the psychology behind each part, and what building it taught us. A mood driven only by surprise misses losses the bot saw coming, so it has to react to outcomes as well. Feelings attached to the wrong move caused sharp confidence drops on harmless moves: 17 in three games at the 1200 band before the fix, none in 126 moves after it. And matching people's average error rate does not pin down how they play, because unconstrained tuning made distinct bands play alike. With bounded tuning on 450 games from one amateur account, the 100, 400 and 800 bands give away 8.2\%, 7.8\% and 4.8\% win chance per move, against 8.7\%, 6.8\% and 4.8\% for the people, and every band beats the one below it in self-play. From 2000 up, the pure Python engine is the limit: it gives away 6.8\% per move where grandmasters give away about 2\%.
+Most human-like chess engines learn to predict the moves people play. Alexandrite instead builds a small model of how a person of a given rating chooses: a shallow search of its own, a few habits of attention, and a four-part mood (confidence, nervousness, risk and respect) that reacts to every move as the bot's own engine judges it. Stockfish is used only as an outside referee and never shapes play. We describe the design, the psychology behind each part, and what building it taught us. A mood driven only by surprise misses losses the bot saw coming. Feelings attached to the wrong move caused sharp confidence drops on harmless moves. A mood counted in pawns instead of winning chances cheered up a lost bot every time the opponent failed to finish it off. And matching people's average error rate does not pin down how they play. With bounded tuning on 450 games from one amateur account, the 100, 400 and 800 bands give away 8.2\%, 7.8\% and 4.8\% win chance per move, against 8.7\%, 6.8\% and 4.8\% for the people. A faster search, evaluation weights fitted to who won 96,000 tournament games, and a small learned prior over the moves people play raised human move matching from 243 to 271 of 750 moves and beat the previous version in head-to-head games at all three bands tested. A direct test of the mood was less flattering. With the moods the bot really had during games, it changed 13\% of its moves, while a new random seed changed 42\%, and the changed moves were not reliably better or worse. The mood follows the game, but at realistic levels it barely steers the play.
 \end{abstract}
 \noindent\textbf{Keywords:} chess; human-like play; bounded search; emotion; loss aversion; skill calibration.
 
 \section{Introduction}
 A strong chess engine makes a poor sparring partner for a beginner. It never hangs a piece, and when it is turned down it makes mistakes no person would make, such as a random blunder after twenty perfect moves. Maia showed that a network trained on millions of online games can predict what people at a given rating will play \citep{mcilroyyoung2020,tang2024}. That approach copies the output of human thinking. We wanted to try the opposite: build the thinking itself, small and inspectable, and see how far it gets toward human play.
 
-Alexandrite has three layers. A hand-written evaluation and an alpha-beta search form its own judgement engine. A per-band profile sets how far and how wide the bot looks, which tactics it tends to spot, and how often it bothers to check what the opponent can do back. A mood of four numbers bends that profile during the game. The mood starts from the gap between the two players' ratings and moves after every move, the opponent's and the bot's own, as the bot's engine judges it at the bot's own depth and with its band's noise. A weak bot misjudges, and its feelings follow what it believes happened.
+Alexandrite has three layers. A rule-based evaluation and an alpha-beta search form its own judgement engine. A per-band profile sets how far and how wide the bot looks, which tactics it tends to spot, and how often it bothers to check what the opponent can do back. A mood of four numbers bends that profile during the game. The mood starts from the gap between the two players' ratings and moves after every move, the opponent's and the bot's own, as the bot's engine judges it at the bot's own depth and with its band's noise. A weak bot misjudges, and its feelings follow what it believes happened.
 
-Stockfish \citep{stockfish} grades moves during tuning and testing, but the bot never calls it, and we chose not to fit any evaluation weights to it (Section~\ref{sec:referee}).
+Stockfish \citep{stockfish} grades moves during tuning and testing, but the bot never calls it, and no weight is fitted to its scores (Section~\ref{sec:referee}). Two parts are learned from people instead. The evaluation weights are fitted to who went on to win real games, and a small habit prior, fitted to the moves people played, ranks the moves the bot notices and nudges its final pick. Both are linear and readable, but the habit prior is a step toward the prediction approach we set out to contrast with, and Section~\ref{sec:limits} says what that costs the argument.
 
-Much of what we learned came from bugs. Several of the mood's failures had a recognisable human shape, and Section~\ref{sec:discoveries} describes them.
+Much of what we learned came from bugs. Several of the mood's failures had a recognisable human shape, and Section~\ref{sec:discoveries} describes them. This revision adds the faster search, the fitted evaluation, the habit prior, tuning of the 1600 and 2000 bands on classical tournament games, four fixes to the mood, and a direct test of whether the mood changes play at all (Section~\ref{sec:moodtest}).
 
 \section{Background}
 \subsection{How people choose chess moves}
 De Groot asked players of every strength to think aloud and found that masters did not search much deeper or wider than club players. They looked at better moves first \citep{degroot1965}. Chase and Simon traced much of that to recognition: strong players store thousands of familiar patterns and see the right idea without calculating it \citep{chase1973}. Search still grows with skill, though more slowly than early models assumed \citep{charness1981,holding1985}. Coaching books turned this into a method of naming a few candidate moves and then checking each one \citep{kotov1971}.
 
-Alexandrite borrows all three ideas. Candidate moves come in the order people tend to notice them (captures, promotions, checks, rescuing a loose piece, then the rest). Recognition of forks, pins and discovered attacks is a per-band probability that is separate from search depth. And depth rises with rating, but only from two to eight plies.
+Alexandrite borrows all three ideas. Candidate moves come in the order people tend to notice them (captures, promotions, checks, rescuing a loose piece, then the rest), and within each group the habit prior puts the moves people play most often first. Recognition of forks, pins and discovered attacks is a per-band probability that is separate from search depth. And depth rises with rating, but only from two to eight plies.
 
 \subsection{Emotion and decisions}
 People weigh losses more heavily than equal gains \citep{kahneman1979}, and bad events generally leave a stronger mark than good ones \citep{baumeister2001}. The same work describes a reflection effect, where people who are behind take gambles they would refuse when ahead. Anxiety takes up attention and working memory, so a worried person checks less and settles sooner \citep{eysenck2007}, and pressure can break skills that normally run smoothly \citep{beilock2001}. The classic arousal curve says some tension helps and too much hurts \citep{yerkes1908}. Regret theory adds that people compare what they chose with what they could have chosen and feel the difference \citep{loomes1982}. In learning, the brain's reward signal tracks the gap between what was expected and what happened \citep{schultz1997}, and assigning credit to the right earlier action is a central problem \citep{sutton2018}.
@@ -52,7 +52,7 @@ W(c) = 50 + 50\left(\frac{2}{1+e^{-0.00368208\,c}}-1\right),
 where $c$ is the score in centipawns. The \emph{loss} of a move is the drop in $W$ it causes, floored at zero, and a \emph{blunder} is a loss of 30 points or more, as on Lichess. Ratings follow Elo \citep{elo1978}, but a band's number in Alexandrite is a name for a group of settings and not a measured rating (Section~\ref{sec:limits}).
 
 \section{System}
-Figure~\ref{fig:loop} shows one move. The code is about 1,800 lines of Python on python-chess \citep{pythonchess}.
+Figure~\ref{fig:loop} shows one move. The code is about 3,700 lines of Python on python-chess \citep{pythonchess} and NumPy, including the developer tools.
 
 \begin{figure}[htbp]
 \centering
@@ -65,6 +65,7 @@ Figure~\ref{fig:loop} shows one move. The code is about 1,800 lines of Python on
 \node[box, right=of glance] (short) {Shortlist};
 \node[box, right=of short] (full) {Full look\\(horizon, breadth)};
 \node[box, right=of full] (pick) {Softmax\\pick};
+\node[box, above=8mm of short, minimum width=40mm] (habit) {Habit prior (learned from people)};
 \node[box, below=12mm of short, minimum width=40mm] (mood) {Mood: confidence, nervousness,\\risk, respect};
 \node[box, below=12mm of pick] (judge) {Own engine\\judges each move};
 \draw[arr] (cand) -- (glance);
@@ -73,23 +74,27 @@ Figure~\ref{fig:loop} shows one move. The code is about 1,800 lines of Python on
 \draw[arr] (full) -- (pick);
 \draw[arr] (pick) -- (judge);
 \draw[arr] (judge) -- (mood);
+\draw[arr, dotted] (habit) -| node[pos=0.75, left, font=\scriptsize]{ranks} (cand);
+\draw[arr, dotted] (habit) -| node[pos=0.75, right, font=\scriptsize]{nudges} (pick);
 \draw[arr, dashed] (mood) -| node[pos=0.75, left, font=\scriptsize]{bends} (cand);
 \draw[arr, dashed] (mood.north) -- (short.south);
 \draw[arr, dashed] (mood) -| (full);
 \end{tikzpicture}
-\caption{One move. The engine scores a shortlist of candidates, personality weights adjust the scores, and a softmax picks. After every move, the player's and the bot's own, the bot's engine judges it and the mood reacts. The mood then bends how many candidates the bot considers, how deep it looks, how careful it is and how random its pick is.}
+\caption{One move. The engine scores a shortlist of candidates, personality weights adjust the scores, a habit term pulls toward moves people play, and a softmax picks. After every move, the player's and the bot's own, the bot's engine judges it and the mood reacts. The mood then bends how many candidates the bot considers, how deep it looks, how careful it is and how random its pick is.}
 \label{fig:loop}
 \end{figure}
 
 \subsection{The judgement engine}
-The evaluation counts material (pawn 1, knight 3.2, bishop 3.3, rook 5, queen 9) plus small hand-set terms: piece placement and mobility, passed pawns that grow with rank and with the endgame, doubled and isolated pawns, rooks on open files and the seventh rank, a pawn shield and attacked squares around the king, the bishop pair and a tempo bonus. Middlegame and endgame terms are blended by how much material is left. The search is alpha-beta \citep{shannon1950,knuth1975} with a transposition table keyed by Zobrist hashes \citep{zobrist1970}, killer moves \citep{akl1977}, repetition scored as a draw, and a capture-only quiescence search that never stands pat in check. It deepens one ply at a time and keeps the last finished depth when its 1.5 second budget runs out. All scores are in pawns from the mover's view.
+The evaluation is a sum of named terms times weights: material, piece placement and mobility, passed pawns that grow with rank and with the endgame, doubled and isolated pawns, rooks on open files and the seventh rank, a pawn shield and attacked squares around the king, the bishop pair and a tempo bonus. Middlegame and endgame terms are blended by how much material is left. The first version set the weights by hand. They are now fitted to game results (Section~\ref{sec:fitting}).
+
+The search is alpha-beta \citep{shannon1950,knuth1975} with a transposition table keyed by Zobrist hashes \citep{zobrist1970} and safe for mate distances, principal variation search, late move reductions, null-move pruning, check extensions, killer and history move ordering \citep{akl1977}, repetition scored as a draw, and a capture-only quiescence search that never stands pat in check. On looks of five plies or more, the quiescence search also skips captures that lose material or cannot change the result. It deepens one ply at a time and stops after 33,000 nodes, keeping the last depth it finished and the useful part of the one it did not. A node budget instead of a clock makes a band play the same moves on any machine, which matters when tuning runs on a faster computer than the one people play on. With the same budget, the 3000 band now reaches 5.2 plies on average instead of 3.75. All scores are in pawns from the mover's view.
 
 \subsection{Seeing like a band}
 Each band has six settings (Table~\ref{tab:profile}). Between bands they are interpolated by rating.
 
 \begin{table}[htbp]
 \centering\small
-\caption{Band profiles after tuning. Horizon is in plies; breadth is how many replies the search tries at each node; recognition is the chance of spotting a fork, pin or discovered attack that pays off beyond one ply; safety check is the chance the bot looks at the opponent's reply at all; candidates is how many moves it considers; temperature sets how random the final pick is. Bands 100, 400 and 800 were tuned to human games; 1200, 1600 and 2000 were raised only to stay at least as strong as 800; 2400 and 3000 are hand-set.}
+\caption{Band profiles. Horizon is in plies; breadth is how many replies the search tries at each node; recognition is the chance of spotting a fork, pin or discovered attack that pays off beyond one ply; safety check is the chance the bot looks at the opponent's reply at all; candidates is how many moves it considers; temperature sets how random the final pick is. Bands 100, 400 and 800 were tuned to one amateur's online games and 1600 and 2000 to classical tournament games. 1200 was raised only to stay at least as strong as 800. 2400 and 3000 were set by hand and then raised by the ordering pass so they are never weaker than 2000.}
 \label{tab:profile}
 \begin{tabular}{rrrrrrr}
 \toprule
@@ -99,15 +104,17 @@ Band & Horizon & Breadth & Recognition & Safety check & Candidates & Temperature
 400 & 2 & 4 & 0.10 & 1.00 & 10 & 0.29\\
 800 & 3 & 4 & 0.20 & 1.00 & 14 & 0.24\\
 1200 & 3 & 5 & 0.40 & 1.00 & 18 & 0.24\\
-1600 & 4 & 5 & 0.60 & 1.00 & 24 & 0.24\\
-2000 & 5 & 6 & 0.80 & 1.00 & 30 & 0.20\\
-2400 & 6 & 7 & 0.95 & 1.00 & 40 & 0.10\\
-3000 & 8 & 8 & 1.00 & 1.00 & 60 & 0.05\\
+1600 & 5 & 10 & 0.40 & 1.00 & 60 & 0.07\\
+2000 & 5 & 10 & 0.50 & 1.00 & 60 & 0.07\\
+2400 & 6 & 10 & 0.95 & 1.00 & 60 & 0.07\\
+3000 & 8 & 10 & 1.00 & 1.00 & 60 & 0.05\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-A move goes through five steps. The bot lists its candidates in notice order. It glances at each one a single ply deep, settling captures when it is being careful. It keeps a shortlist: six moves at 1200 and below, growing linearly to every candidate at 2000. It searches the shortlist to its horizon, or one ply if it skipped the safety check this move. Finally it adds personality terms (threats, tactics it noticed, king safety, activity, pawn structure, sharpness and trades), divides by the temperature and samples from a softmax.
+A move goes through five steps. The bot lists its candidates in notice order, with the habit prior ranking the moves inside each group. It glances at each one a single ply deep, settling captures when it is being careful. It keeps a shortlist: six moves at 1200 and below, growing linearly to every candidate at 2000. It searches the shortlist to its horizon, or one ply if it skipped the safety check this move. Moves more than $3+15\tau$ pawns below the best, where $\tau$ is the temperature, would get almost no weight in the softmax, so the search only has to prove they are worse and not by how much. Finally it adds personality terms (threats, tactics it noticed, king safety, activity, pawn structure, sharpness and trades) to each move's score relative to the best move, divides by the temperature, adds $1.5$ times the habit prior's log-odds if it checked the reply this move, and samples from a softmax.
+
+The habit prior is a logistic model with 1,599 weights over simple facts about a move: which piece moves, from where and to where, what it captures, whether it checks, recaptures, rescues a loose piece or leaves one hanging, and a few more. Some of these facts are scaled by the player's rating and by how far the game is into the endgame. It was fitted to the moves people played in the Maia-2 training games \citep{tang2024}, never to engine output, and on its own it predicts the human move 36.7\% of the time on held-out positions. The habit pull is skipped when the bot skipped its safety check. Without that rule, habits like ``that square is covered'' quietly undid the blunders a shaken mood is meant to cause: the 300 band hung its queen in 0 of 200 seeds of a test position instead of 9.
 
 \subsection{The mood}
 The mood is four numbers: confidence $c\in[-1,1]$, nervousness $n\in[0,1]$, risk $k\in[0,1]$ and respect $\rho\in[0,1]$. A reactivity factor
@@ -116,9 +123,19 @@ r(E) = \begin{cases}1 & E\le 1600\\ 1-0.9\,\frac{E-1600}{1400} & 1600<E<3000\\ 0
 \end{equation}
 scales every reaction, on the assumption that stronger players keep their feelings off the board better. We did not test that assumption.
 
-\paragraph{Baseline.} With $\gamma=\tanh\big((E_\text{opp}-E)/400\big)$, the game starts at $c_0=-0.35\gamma$, $n_0=0.2+0.25\max(0,\gamma)$, $\rho_0=0.5+0.3\gamma$ and $k_0=0.3$, plus a uniform wobble of $\pm0.06\,r$ so no two games start alike. Facing someone stronger, the bot starts less sure, more nervous and more respectful. Each value drifts back toward its baseline by 15\% of the gap after every observed move.
+\paragraph{Baseline.} With $\gamma=\tanh\big((E_\text{opp}-E)/400\big)$, the game starts at $c_0=-0.35\gamma$, $n_0=0.2+0.25\max(0,\gamma)$, $\rho_0=0.5+0.3\gamma$ and $k_0=0.3$, plus a uniform wobble of $\pm0.06\,r$ so no two games start alike. Facing someone stronger, the bot starts less sure, more nervous and more respectful. Each value drifts back toward a resting point by 15\% of the gap after every observed move. For nervousness, risk and respect the resting point is the baseline. For confidence it moves with how the position looks to the bot:
+\begin{equation}
+c_\text{rest} = c_0 + \lambda\, r \tanh(v/4), \qquad \lambda = 0.6 \text{ if } v<0,\ 0.3 \text{ otherwise},
+\end{equation}
+where $v$ is the bot's own evaluation in pawns. A bot that thinks it is lost stays deflated instead of drifting back to calm while the position is still bad. Because $v$ is the bot's own view, it can still misjudge.
 
-\paragraph{Judging the player.} After the opponent moves, the bot measures how much the move gave away with its own search, at its own depth, plus Gaussian noise that grows with its temperature. Respect rises by $0.05r$ after an accurate move and falls by $0.3\,r\tanh(e/3)$ after a move that gave away $e\ge0.3$ pawns. So it is earned slowly and lost fast. Separately, the change $s$ in how the position looks since the bot's own last move is squashed to $g=\tanh(s/3)$ and moves the rest of the mood:
+\paragraph{Judging the player.} After the opponent moves, the bot measures how much the move gave away with its own search, at its own depth, plus Gaussian noise that grows with its temperature. Respect rises by $0.05r$ after a move judged to give away less than 0.3 pawns, falls by $0.3\,r\tanh\big((e-1)/3\big)$ after one judged to give away $e\ge1.5$ pawns, and does not move in between. So it is earned slowly, lost fast, and only lost on mistakes the bot can be sure of (Section~\ref{sec:noisyjudge}).
+
+Separately, the bot compares how the position looks now, $v$, with what it expected right after its own last move, $v_\text{exp}$. Both are its own search scores, taken so that the two searches end on the same ply (Section~\ref{sec:sawtooth}). The difference is counted in winning chances and scaled back to pawns near equality:
+\begin{equation}
+s = \frac{w(v)-w(v_\text{exp})}{K/2},\qquad w(x)=\frac{2}{1+e^{-Kx}}-1,\qquad K=0.368 \text{ per pawn},
+\end{equation}
+so a pawn won back at $-9$ counts for little and a pawn at equality counts as a pawn (Section~\ref{sec:units}). It is squashed to $g=\tanh(s/3)$ and moves the rest of the mood:
 \begin{align}
 \Delta c &= \begin{cases}0.5\,g\,(1-c)\,r & g\ge 0\\ 0.9\,g\,(1+c)\,r & g<0\end{cases} &
 \Delta n &= \begin{cases}-0.15\,g\,r & g\ge 0\\ -0.6\,g\,r & g<0\end{cases}
@@ -127,30 +144,39 @@ Losses hit almost twice as hard as gains, following loss aversion \citep{kahnema
 
 \paragraph{Regret.} The bot judges its own move the moment it plays it, with the same search. If it gave away $\ell\ge0.5$ pawns, confidence and nervousness take the same loss-side update as above with $g=-\tanh(\ell/3)$. Section~\ref{sec:blame} explains why this runs at move time.
 
-\paragraph{How the mood bends play.} Let $\nu=\max(0,n-0.2)$ be nervousness above neutral, $\kappa=\max(0,0.5-\rho)$ the carelessness that comes with low respect, and $c^+=\max(0,c)$. Then
+\paragraph{How the mood bends play.} Let $\nu=\max(0,n-0.2)$ be nervousness above neutral, $\kappa=\max(0,0.5-\rho)$ the carelessness that comes with low respect, $c^+=\max(0,c)$ and $\beta=k-0.3$ the risk above neutral. Then
 \begin{align*}
 \text{horizon} &\leftarrow \max\big(1,\ \text{horizon}-\mathrm{round}(1.2r\nu)-\mathrm{round}(0.6r\kappa)\big)\\
 \text{candidates} &\leftarrow \max\big(4,\ \mathrm{round}(\text{candidates}\,(1-0.5r\nu))\big)\\
-\text{safety check} &\leftarrow \max\big(0,\ \text{safety check}-r\,(0.15c^+ + 0.2\nu + 0.1\kappa)\big)\\
+\text{safety check} &\leftarrow \max\big(0,\ \text{safety check}-r\,(0.2\nu + 0.1\kappa)\big)\\
 \text{temperature} &\leftarrow \text{temperature}\,(1+r\nu)
 \end{align*}
-A nervous bot looks shorter, considers fewer moves, checks less and picks more loosely, which is our reading of attentional control theory \citep{eysenck2007,beilock2001}. A confident bot leans toward trades, because the simplify weight grows by $0.5rc^+$. A bot that is far behind leans toward tactics and sharp positions, in proportion to $k-0.3$. A bot facing an opponent it has stopped respecting gets careless.
+A nervous bot looks shorter, considers fewer moves, checks less and picks more loosely, which is our reading of attentional control theory \citep{eysenck2007,beilock2001}. Because the habit pull needs the safety check, a rattled bot also loses some of its instincts. A bot facing an opponent it has stopped respecting gets careless. Three personality weights move too. The trade weight grows by $0.5rc^+$, so a confident bot leans toward simplifying, and it only counts captures of a piece worth at least as much as the capturer. A bot with risk above neutral gains $0.5r\beta$ on the tactics and threat weights and loses $0.5r\beta$ on trades, so a bot that is far behind looks for threats and keeps pieces on. Section~\ref{sec:wrongpush} explains why confidence no longer touches the safety check and why risk no longer pushes sharpness.
 
 \section{Data and tuning}
 \subsection{Stockfish as referee only}\label{sec:referee}
-Stockfish appears in three developer tools: the move grader, a match runner against limited Stockfish, and the tuner. Nothing the bot imports at play time touches it, and the standalone executable does not ship it. We considered Texel-style tuning, which fits evaluation weights to an engine's scores. It would never call Stockfish during play, but it would still copy Stockfish's judgement into Alexandrite's, so we dropped it. The evaluation weights in this paper are all hand-set.
+Stockfish appears only in developer tools: the move grader, a match runner against limited Stockfish, the tuner, a post-game reviewer, and an optional opponent in the browser game that plays the human's side. Nothing the bot imports at play time touches it, and the standalone executable does not ship it. We considered Texel-style tuning, which fits evaluation weights to an engine's scores. It would never call Stockfish during play, but it would still copy Stockfish's judgement into Alexandrite's, so we dropped it. The evaluation is fitted to game results instead, and the habit prior to the moves people played.
 
 \subsection{Games}
-Games come through Citrine, a small ingest API that turns Lichess, Chess.com and PGN files into one JSON format \citep{citrine}. The low bands were tuned on 450 chess.com games from one amateur account, rated about 100 to 840. About half were 10-minute games and a third were 1-minute games. For the top bands we collected 43,934 games: 40,535 from PGN Mentor collections \citep{pgnmentor} of Kasparov, Anand, Carlsen, Karpov, Fischer, Tal, Nakamura, Caruana, Ding, Gukesh and Morphy, which are mostly classical, and 3,399 from Lichess accounts of grandmasters. The Lichess games turned out to be almost all bullet, with ratings above 3000, so we left them out of tuning.
+Games come through Citrine, a small ingest API that turns Lichess, Chess.com and PGN files into one JSON format \citep{citrine}. The low bands were tuned on 450 chess.com games from one amateur account, rated about 100 to 840. About half were 10-minute games and a third were 1-minute games. For the top bands we first collected 43,934 games: 40,535 from PGN Mentor collections \citep{pgnmentor} of Kasparov, Anand, Carlsen, Karpov, Fischer, Tal, Nakamura, Caruana, Ding, Gukesh and Morphy, which are mostly classical, and 3,399 from Lichess accounts of grandmasters. The Lichess games turned out to be almost all bullet, with ratings above 3000, so we left them out of tuning.
+
+The 1600 and 2000 bands were later tuned on over-the-board tournament games from the Lichess broadcast database \citep{lichessdb}, twelve months from November 2025 to October 2026, keeping only finished standard games where both players have a FIDE rating. Engine evaluations and the move marks computed from them are stripped on download. Tuning used only classical games, with more than 60 minutes each for 60 moves.
 
 \subsection{Procedure}
-From each game the tuner samples up to three positions after the first eight plies and assigns each to the band nearest the mover's rating, up to 300 positions per band. Stockfish at depth 10 grades the human move and the bot's move in each position. The bot runs with its mood switched off during tuning, so the settings describe its baseline play. The target is the distance
+From each game the tuner samples up to three positions after the first eight plies and assigns each to the band nearest the mover's rating. Stockfish grades the human move and the bot's move in each position. The bot runs with its mood switched off during tuning, so the settings describe its baseline play. The target is the distance
 \begin{equation}
 D = \sqrt{(L_\text{bot}-L_\text{human})^2 + \big(100\,(B_\text{bot}-B_\text{human})\big)^2},
 \end{equation}
-where $L$ is the mean loss in win-chance points and $B$ is the blunder rate. A coordinate search moves one setting at a time: horizon by one ply but never more than one from where it started, safety check by $\pm0.15$ within $[0.1,1]$, and temperature by a factor of 0.7 or 1.3. It recentres while it keeps improving, for up to six rounds. Bands without data are then interpolated between tuned neighbours, and a final pass forces horizon and safety check to rise with rating and temperature to fall. In that pass, bands with data take priority over bands without it.
+where $L$ is the mean loss in win-chance points and $B$ is the blunder rate. A coordinate search moves one setting at a time: horizon by one ply but never more than one from where it started, safety check by $\pm0.15$ within $[0.1,1]$, and temperature by a factor of 0.7 or 1.3. It recentres while it keeps improving. Bands without data are then interpolated between tuned neighbours, and a final pass forces every setting to rise with rating and temperature to fall. In that pass, bands with data take priority over bands without it.
+
+The low bands used up to 300 positions per band, Stockfish at depth 10 and six rounds over horizon, safety check and temperature. The tournament run used 3,000 positions per band, depth 16 and eight rounds over all six settings, and one game in ten, chosen by a hash of its moves, was held out for a before-and-after check on 1,500 positions per band.
+
+\subsection{Fitting the evaluation and the habits}\label{sec:fitting}
+The evaluation weights were fitted by logistic regression to who went on to win, on 579,000 quiet positions from 96,000 classical tournament games where both players were rated 1,800 or more. The scale was fixed first by fitting only how sharply the hand-set evaluation predicts the result, so the fitted weights stay in pawns, and every weight was pulled gently toward its hand-set value. On held-out games the log loss fell from 0.6353 to 0.6277. A fit to Lichess rapid games did about as well, and we kept the tournament fit because it solved slightly more tactics on a development set. The habit prior was fitted the same way to the moves played in the Maia-2 training games, with no overlap with the test positions used below.
 
 \section{Results}
+The results come from three versions of the code. The low-band tuning, the first self-play matches and Table~\ref{tab:top} used the first engine. The benchmark suites and head-to-head games in Section~\ref{sec:bench} compare that engine with the faster search, fitted evaluation and habit prior. The mood tests in Section~\ref{sec:moodtest} ran with the mood fixes of Section~\ref{sec:discoveries} but before the new search and habits were merged.
+
 \subsection{Low bands}
 Table~\ref{tab:low} and Figure~\ref{fig:low} compare the bot with the human players on the same positions. Before tuning, the bot gave away 1.5 to 3 times as much per move as the people did, and blundered two to five times as often. After tuning, all three bands are within one point of the humans on mean loss and within two points on blunder rate.
 
@@ -200,27 +226,30 @@ Each adjacent pair of bands played 10 games with colours alternating (Table~\ref
 
 \begin{table}[htbp]
 \centering\small
-\caption{Score of the higher band, 10 games per pairing.}
+\caption{Score of the higher band. The first two columns use 10 games per pairing on the first engine; the last uses 20 games per pairing after the tournament tuning of 1600 and 2000.}
 \label{tab:selfplay}
-\begin{tabular}{lcc}
+\begin{tabular}{lccc}
 \toprule
-Pairing & Before tuning & After tuning\\
+Pairing & Before tuning & After low-band tuning & After tournament tuning\\
 \midrule
-400 vs 100 & 0.50 & 0.85\\
-800 vs 400 & 0.65 & 1.00\\
-1200 vs 800 & 0.90 & 0.70\\
-1600 vs 1200 & 0.75 & 0.95\\
-2000 vs 1600 & 0.75 & 0.80\\
+400 vs 100 & 0.50 & 0.85 & \\
+800 vs 400 & 0.65 & 1.00 & \\
+1200 vs 800 & 0.90 & 0.70 & 0.68\\
+1600 vs 1200 & 0.75 & 0.95 & 0.90\\
+2000 vs 1600 & 0.75 & 0.80 & 0.65\\
+2400 vs 2000 & & & 0.28\\
 \bottomrule
 \end{tabular}
 \end{table}
 
+After the tournament tuning, every band up to 2000 still beat the one below it, but 2400 scored only 5.5 of 20 against 2000. Its profile looks stronger on paper, but at 2000 and above the node budget usually runs out before the full horizon finishes, so a deeper horizon buys little and a wider search spends the same budget more thinly.
+
 \subsection{Top bands}
-On classical grandmaster positions graded the same way, people near 2000 and above give away between 1\% and 2.5\% per move and blunder on at most 1\% of moves. Table~\ref{tab:top} shows where the bot's errors at the 2000 band came from, measured on 300 such positions.
+On classical grandmaster positions graded the same way, people near 2000 and above give away between 1\% and 2.5\% per move and blunder on at most 1\% of moves. Table~\ref{tab:top} shows where the bot's errors at the 2000 band came from with the first engine, measured on 300 such positions.
 
 \begin{table}[htbp]
 \centering\small
-\caption{Who picks the move, at the 2000 band, on classical grandmaster positions.}
+\caption{Who picks the move, at the 2000 band, on classical grandmaster positions, with the first engine.}
 \label{tab:top}
 \begin{tabular}{lcc}
 \toprule
@@ -228,13 +257,104 @@ Picker & Mean loss & Blunders\\
 \midrule
 Bot, original pipeline & 10.9\% & 15.0\%\\
 Bot, glance settles captures & 7.1\% & 6.7\%\\
-Bot, glance settles captures and shortlist keeps every candidate (shipped) & 6.8\% & 4.7\%\\
+Bot, glance settles captures and shortlist keeps every candidate & 6.8\% & 4.7\%\\
 Engine alone, best move at the same depth and time & 4.9\% & 2.7\%\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The bot originally doubled the engine's mistakes. The cause was the one-ply glance that picks the shortlist. Without settling captures, it rated grabbing a defended piece as a free pawn or more, and the shortlist of six threw out good quiet moves before the deep search ever saw them. Fixing both brought the bot within two points of its own engine. The engine itself then sets the ceiling: in pure Python it reaches two or three plies in 1.5 seconds, and no setting of the profile gets it under about 6\% per move. We left 2000, 2400 and 3000 untuned for that reason.
+The bot originally doubled the engine's mistakes. The cause was the one-ply glance that picks the shortlist. Without settling captures, it rated grabbing a defended piece as a free pawn or more, and the shortlist of six threw out good quiet moves before the deep search ever saw them. Fixing both brought the bot within two points of its own engine. The engine itself then set the ceiling: in its first form it reached two or three plies per move, and no setting of the profile got it under about 6\% per move.
+
+Tuning on classical tournament games then closed about a quarter of the remaining gap (Table~\ref{tab:fide}). On held-out games, the 1600 band's mean loss fell from 7.3\% to 6.2\% and the 2000 band's from 7.8\% to 6.5\%. Both still give away more than twice what the people do. The search settled on wider search and lower temperature at both bands, and ended with 1600's horizon one ply up, the most it was allowed to move.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Held-out check of the tournament tuning: mean loss and blunder rate on the same 1,500 positions per band before and after, graded by Stockfish at depth 16.}
+\label{tab:fide}
+\begin{tabular}{rccc}
+\toprule
+Band & Humans & Bot before & Bot after\\
+\midrule
+1600 & 2.9\% / 1.1\% & 7.3\% / 6.5\% & 6.2\% / 4.5\%\\
+2000 & 2.4\% / 0.9\% & 7.8\% / 7.7\% & 6.5\% / 5.3\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The faster engine and the habit prior}\label{sec:bench}
+Table~\ref{tab:bench} compares the first engine with the faster search, fitted evaluation and habit prior on standard test suites and on human move matching. Every column uses the same positions and seeds, and the bot is seeded by position, so runs repeat exactly. Stockfish 19 at full strength is a reference column only.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Benchmark suites before and after the search, evaluation and habit changes (seed 0). Human match is the share of 750 held-out positions from the Maia-2 test set, at ply 11 or later, where the bot plays the move the person played, with the bot set to the person's rating or to 1200. The STS rows at 2000 and 3000 come from a candidate commit that differs from the final code only in two late fixes that mostly affect the low bands.}
+\label{tab:bench}
+\begin{tabular}{llrrr}
+\toprule
+Suite & Band & Before & After & Stockfish 19\\
+\midrule
+Win at Chess (300) & 1200 & 69 & 64 & 236\\
+ & 2000 & 116 & 130 & \\
+ & 3000 & 124 & 127 & \\
+STS points (15,000) & 1200 & 4,254 & 5,333 & 12,595\\
+ & 2000 & 5,385 & 5,880 & \\
+ & 3000 & 5,352 & 5,723 & \\
+ChessBench puzzles (200) & 1200 & 98 & 105 & 198\\
+ & 3000 & 121 & 136 & \\
+ECM (879) & 1200 & 117 & 89 & 585\\
+Human move match (750) & person's rating & 243 & 271 & 308\\
+ & 1200 & 205 & 261 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The habit prior accounts for most of the human matching: with the candidates ordered by habit instead of shuffled, matching at 1200 on a development set rose from 238 to 266. Two rows did not improve. Win at Chess at 1200 is noise, since over four seeds the old version averages 63.0 and the new one 62.5. ECM at 1200 is a real regression, from 117 to 89, which no single switch undoes. In 20 games per band from balanced openings, with moods on, the new version scored 0.75 against the old at 1200, 0.65 at 2000 and 0.73 at 3000, about $+110$ to $+190$ Elo with a 95\% margin near $\pm150$.
+
+\subsection{Does the mood change play?}\label{sec:moodtest}
+The tests above switch the mood off or leave it at its baseline. We tested the mood directly in two ways, both on the version with the mood fixes but before the faster search and habits.
+
+\paragraph{Forced moods.} We took 80 positions from games against limited Stockfish that Stockfish called unclear (20\% to 80\%), and let the 1200 and 1600 bands play each one with three seeds, once with a neutral mood and once with each mood pushed hard: nervousness 0.9, respect 0, confidence 0.9 or $-0.9$, or risk 0.9. Table~\ref{tab:bends} gives the difference from the neutral bot, before and after the fixes of Section~\ref{sec:wrongpush}. The neutral bot gives away 5.4 points per move and blunders 9 times in 480 tries.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Forced moods on 480 position and seed pairs. Loss is the extra win chance given away per move compared with the neutral bot; changed is the share of moves that differ from the neutral bot's; blunders count moves that give away 30 points or more.}
+\label{tab:bends}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{3}{c}{Before the fixes} & \multicolumn{3}{c}{After the fixes}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Mood & Loss & Changed & Blunders & Loss & Changed & Blunders\\
+\midrule
+Nervous & $+9.5$ & 54\% & 100 & $+9.5$ & 54\% & 100\\
+Careless & $+7.2$ & 27\% & 77 & $+7.2$ & 27\% & 77\\
+Confident & $+7.1$ & 35\% & 78 & $-0.2$ & 10\% & 8\\
+Unconfident & $+0.2$ & 0\% & 10 & $+0.2$ & 0\% & 10\\
+Risky & $0.0$ & 6\% & 8 & $+6.9$ & 30\% & 74\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pushed hard, the moods do what they are meant to. A nervous or careless bot plays clearly worse. After the fixes, a confident bot plays as well as a neutral one and trades a little more, and a risky bot makes threatening moves about twice as often as before. But risk now costs almost as much as carelessness, which may be too much, and negative confidence changes nothing at all.
+
+\paragraph{Real moods.} Forced values of 0.9 are rare in real games. So we took every bot move from 24 games against Stockfish limited to the band's rating (at least 1320), six each at 800, 1200, 1600 and 2000, skipped positions already decided by more than eight pawns, and replayed each of the 548 positions three ways with fresh bots on the same seed: with the mood the bot really had, with its resting mood, and with its resting mood on a different seed (Table~\ref{tab:realmood}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Real-game moods. The mood was on average 0.24 away from its resting point. Changed by mood compares the real mood with the resting mood on the same seed; changed by seed compares two seeds with the same resting mood; cost is the extra win chance given away by the moves the mood changed.}
+\label{tab:realmood}
+\begin{tabular}{rrrrr}
+\toprule
+Band & Moves & Changed by mood & Changed by seed & Cost\\
+\midrule
+800 & 88 & 28\% & 77\% & $+0.5$\\
+1200 & 106 & 25\% & 64\% & $+2.7$\\
+1600 & 127 & 6\% & 27\% & $+2.9$\\
+2000 & 227 & 6\% & 28\% & $-0.8$\\
+All & 548 & 13\% & 42\% & $+1.3$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The real mood changed one move in eight, while a new seed changed more than two in five. Of the moves the mood changed, 16 were better by more than two points, 31 about the same and 25 worse. So in real games the mood mostly reshuffles among moves of similar value, and above 1600 it rarely matters. Part of the reason is in the bending rules: the horizon only drops once $1.2r\nu$ rounds to one, which needs nervousness of about 0.62, and real moods rarely get there. We take this as the main open problem of the design (Section~\ref{sec:limits}).
 
 \section{What building it taught us}\label{sec:discoveries}
 \subsection{A mood driven only by surprise misses losses it saw coming}
@@ -245,6 +365,20 @@ Players then reported that confidence sometimes fell sharply on a perfectly reas
 
 We moved the sting to the moment the bot lets go of its move (the regret step above, \citealp{loomes1982}), counted only what the opponent's move changed, and made the quick look try every reply. Counting drops in confidence of more than 0.15 on opponent moves that gave away less than half a pawn, the 1200 band went from 17 in three games to none in 126 moves, and 1600 had none in 158. At 400, 6 remained in 99 moves. Most were the bot noticing, one move late, a threat it had missed, which is a fair reason to lose some confidence.
 
+\subsection{Comparing views at different depths makes the mood saw back and forth}\label{sec:sawtooth}
+After its own move, the bot stored how the position looked from the opponent's side, at its usual depth. After the reply it looked again, at the same depth, from its own side. A fixed-depth search ends on a different side's move depending on who moves first, and in our engine that favoured the side to move by about 0.4 to 0.5 pawns. So every reply looked like a swing of nearly a pawn even when the opponent played exactly what the bot expected, and the mood moved on every quiet move. Searching the stored view one ply deeper, so both searches end on the same ply, cut the gap on expected replies from 0.39 pawns to under 0.05.
+
+\subsection{A shallow judge sees mistakes everywhere}\label{sec:noisyjudge}
+Respect used to fall after any move the bot judged to give away 0.3 pawns or more. But a shallow search with noise misjudges a lot. Graded against Stockfish, the 1200 band called 41\% of sound moves mistakes at that line, so respect drained even against flawless play. At 1.5 pawns, it misjudges 16\% of sound moves at 1200 and 9\% at 1600, and still catches 56\% of real blunders. Respect now falls only past that line, and moves between 0.3 and 1.5 pawns leave it alone. Over 24 games against limited Stockfish, respect's average drop below its baseline went from 0.15 to 0.04. A person who cannot tell whether a move was a mistake probably does not hold it against the opponent either.
+
+\subsection{A feeling can push the wrong habit}\label{sec:wrongpush}
+Two moods did the wrong thing when pushed. A confident bot used to skip the safety check more often, on the idea that people who feel they are winning stop checking. Combined with its taste for trades, which counted any capture, that made it grab defended pieces: forced to 0.9, it gave away 7.1 more points per move than a neutral bot and blundered 78 times in 480 tries instead of 9. Confidence no longer touches the safety check, and the trade term now counts only captures of a piece worth at least as much as the capturer. Afterwards the confident bot played as well as a neutral one.
+
+Risk had the opposite problem: it barely did anything. It pushed a ``sharpness'' feature, which counts the opponent's forcing replies. That rewarded leaving pieces where the opponent could take them more than it rewarded attacking, and in practice risk changed 6\% of moves with no measurable effect. It now pushes toward threats and tactics and away from trades, and changes 30\% of moves when forced high. In both cases the feeling was reasonable and the feature it pushed did not mean what its name said.
+
+\subsection{Pawns are the wrong unit for feelings}\label{sec:units}
+Once the views were compared at the same depth, a new problem showed up in lost games. Limited Stockfish often fails to convert, and every time it played less than the best reply, the bot's view improved by a pawn or so and confidence went up. A pawn won back at $-9$ moved the mood as much as a pawn won at equality. When its own search said it was three or more pawns down, the 1600 band's confidence averaged only $-0.10$, and we saw $+0.40$ in a position the bot rated at $-9$. Counting the change in winning chances fixed it. Over 24 new games, confidence in those positions averaged $-0.62$ at 1600 and $-0.51$ across bands, confidence followed the bot's own view more closely (rank correlation 0.60 against 0.50), and the bot reacted to 61\% of its own blunders instead of 39\%. The sawtooth of Section~\ref{sec:sawtooth} had hidden this, because its pessimistic bias kept a losing bot gloomy for the wrong reason.
+
 \subsection{Edges and saturation}
 Two smaller bugs came from the drift back to baseline. Near the edges the drift could outweigh the update: at confidence $-0.9$, hanging a queen raised confidence to $-0.84$, and at $0.9$, winning a queen lowered it to $0.81$. And because the drift ran before clamping, four bad moves in a row pinned nervousness and respect at 1.0 for the rest of the game. After the fix, twelve losses leave nervousness at 0.88 and six quiet moves bring it back to 0.46.
 
@@ -252,19 +386,29 @@ Two smaller bugs came from the drift back to baseline. Near the edges the drift 
 The first tuning run on grandmaster data pushed most bands toward nearly the same settings, and in self-play 1600 scored only 0.25 against 1200. Later, with horizon free to move, band 100 drifted to five plies, and the ordering pass then dragged every band up to five. The same mean loss can come from deep but sloppy play or from shallow but careful play, and those play very different games. We fixed it with constraints: horizon may move one ply from its start, and bands with data lead the ordering pass. A better fix would match more than two numbers, for example the error rate split by game phase, by kind of mistake, or by how much time was left.
 
 \subsection{Time control matters as much as rating}
-The Lichess grandmaster games were almost all bullet, with ratings above 3000. In bullet even grandmasters blunder often, so tuning the 3000 band on them would have made it play worse than a classical master. The low-band data has the same issue in a milder form, since a third of it is 1-minute chess.
+The Lichess grandmaster games were almost all bullet, with ratings above 3000. In bullet even grandmasters blunder often, so tuning the 3000 band on them would have made it play worse than a classical master. The low-band data has the same issue in a milder form, since a third of it is 1-minute chess. The later tournament tuning used classical games only for this reason.
 
 \subsection{The decision pipeline loses more than the engine}
 Before measuring, we assumed the top bands were weak because the engine was weak. That was true, but the bot's own way of choosing among the engine's moves doubled the engine's error. The design limits the bot's attention on purpose, and the limits have to fail the way people's attention fails. Strong players rarely throw out a quiet move because a one-ply glance liked a capture.
 
+\subsection{A mood that is wired in is not a mood that matters}
+Every unit test of the mood passed, and forced moods changed play a lot. Only replaying real games with and without the real mood showed that it changes few moves and in no consistent direction (Table~\ref{tab:realmood}). Testing at extreme values checks that the wiring works, not that the effect is felt. The second question needs moods at the levels games actually produce.
+
 \section{Limitations}\label{sec:limits}
-Band numbers are not calibrated ratings. An early match against Stockfish limited to 1320 Elo, on 10 games per band and an older engine, gave the 1600 band about 0.35 and the 2000 band about 0.10. The low bands match one player's error rates, from mostly fast games, and that player may not stand for others at the same rating. Bands 1200 and 1600 have no human data of their own. The mood constants are hand-set and untested against people. Negative confidence does not bend play; only the nervousness that usually comes with it does. Nervousness hurts play in a straight line and does not model the helpful middle of the arousal curve \citep{yerkes1908}. Self-play scores rest on 10 games per pairing. Finally, the engine is pure Python, which caps the top bands well below grandmaster strength.
+Band numbers are not calibrated ratings. In 10 games per band against Stockfish limited to the band's rating (at least 1320) at 0.1 seconds per move, on the first engine, the estimates were about 1,020 for 800, 1,170 for 1200, 1,300 for 1600, 1,490 for 2000, 2,160 for 2400 and 2,320 for 3000, and the 100 and 400 bands lost every game against 1320. With 10 games these are rough, but the top bands clearly play far below their names. The low bands match one player's error rates, from mostly fast games, and that player may not stand for others at the same rating. The 1200 band has no human data of its own, and the tournament tuning closed only a quarter of the gap at 1600 and 2000.
+
+The mood is the weakest part of the evidence. Its constants are hand-set and untested against people. In real games it changes one move in eight, much less than the bot's own randomness, and not reliably for better or worse. Negative confidence does not bend play at all. Nervousness hurts play in a straight line and does not model the helpful middle of the arousal curve \citep{yerkes1908}. Risk, after its fix, may cost too much. The mood tests ran before the habit prior was added, and the habit pull competes with the mood in the same softmax, so the mood's share of decisions may now be smaller still.
+
+The habit prior also changes what the project claims. Most of the gain in human move matching comes from a model fitted to the moves people played, which is the approach of Maia in miniature, and not from the mood or the attention habits. It is small, linear and readable, and it is gated by the mood's safety check, but the claim that Alexandrite was never trained on moves no longer holds. Finally, self-play and head-to-head scores rest on 10 or 20 games per pairing, and the results in this paper come from three versions of the code.
 
 \section{Conclusion}
-A small search, a few habits of attention and a four-number mood match one amateur's error rates at three rating bands and keep a clean strength order from 100 to 2000. The bot was never trained on moves, and Stockfish never takes part in play. The next steps are human data for 1200 and 1600, tuning targets beyond the mean, and a faster engine for the top bands.
+A small search, a few habits of attention and a four-number mood match one amateur's error rates at three rating bands and keep a clean strength order from 100 to 2000. A faster search, evaluation weights fitted to game results and a small learned habit prior made the bot stronger and more human-like, and Stockfish still never takes part in play. The mood now follows the game the way its design says: it stays down in lost positions, ignores mistakes it cannot be sure of, and reacts to its own blunders when it plays them. But at the levels real games produce, it barely changes the moves. The next steps are to make realistic moods change play in their intended direction, to test the mood against how people actually react, to gather human data for 1200, and to calibrate the bands against rated opponents.
 
 \section*{Code and data}
-Code, tests, band match games as PGN and the tuning log are in the Alexandrite repository. Run \texttt{uv run pytest} for the tests, \texttt{python -m alexandrite.match} for the band matches and \texttt{python -m alexandrite.tune} for tuning. The downloaded games are not redistributed.
+Code, tests, band match games as PGN and the tuning reports are in the Alexandrite repository. Run \texttt{uv run pytest} for the tests, \texttt{python -m alexandrite.match} for the band matches, \texttt{python -m alexandrite.tune} for tuning, \texttt{python -m alexandrite.tune\_rules} and \texttt{python -m alexandrite.train\_habits} for the fitted evaluation and habit prior, and \texttt{bench/run.py} for the benchmark suites. The downloaded games and benchmark files are not redistributed.
+
+\section*{Acknowledgements}
+Arjun Vijay Prakash ran the tournament tuning of the 1600 and 2000 bands and wrote the faster search, the fitted evaluation, the habit prior and the benchmark harness.
 
 \section*{AI assistance}
 The author wrote detailed prompts describing what to build, and Claude, an AI model by Anthropic, wrote most of the code from them. The author reviewed and tested the code and is responsible for the results.
