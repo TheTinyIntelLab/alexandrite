@@ -138,3 +138,34 @@ def test_winning_chance_is_shown_from_the_bots_side_and_only_when_asked():
     g.play("e2e4")
     assert all(p["win"] is None for p in g.view()["trace"])
     assert all(p["win"] == 20 for p in g.view(chance=lambda fen: 80)["trace"])
+
+
+def test_each_visitor_gets_their_own_game():
+    import json
+    import threading
+    import urllib.request
+    from http.cookiejar import CookieJar
+    from http.server import ThreadingHTTPServer
+
+    from alexandrite import gui
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), gui.Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}"
+
+    def visitor():
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+        return lambda path, body=None: json.load(opener.open(
+            urllib.request.Request(url + path, json.dumps(body).encode() if body is not None else None)))
+
+    try:
+        a, b = visitor(), visitor()
+        a("/api/view"), b("/api/view")
+        a("/api/new", {"elo": 400, "white": True})
+        a("/api/move", {"uci": "e2e4"})
+        assert a("/api/view")["moves"].startswith("1. e4") and b("/api/view")["moves"] == ""
+        big = urllib.request.Request(url + "/api/new", b"x" * (gui.MAX_BODY + 1))
+        with pytest.raises(urllib.error.HTTPError, match="413"):
+            urllib.request.urlopen(big)
+    finally:
+        server.shutdown()

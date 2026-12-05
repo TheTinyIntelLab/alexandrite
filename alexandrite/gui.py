@@ -5,7 +5,11 @@ Stockfish can also play your side, so you can watch the bot's mood against it.
 """
 import copy
 import json
+import os
+import secrets
 import threading
+from collections import OrderedDict
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -235,8 +239,10 @@ def _elo(v):
     return v
 
 
-GAME = Game()
-LOCK = threading.Lock()  # ponytail: one shared game for every tab, per-tab games if two people play at once
+GAMES = OrderedDict()  # one game per visitor, found by a cookie; the oldest is dropped past MAX_GAMES
+MAX_GAMES = 200
+MAX_BODY = 10_000  # bytes; every real request is far smaller
+LOCK = threading.Lock()  # one move at a time: the bot's search and the shared Stockfish aren't built for two
 SF = None  # opened the first time Stockfish is asked to play, kept until the server stops
 EVAL, CHANCE = [], {}  # a second Stockfish for the winning-chance chart, and what it has said per FEN
 
@@ -254,6 +260,8 @@ def stockfish():
 def winning_chance(fen):
     """White's winning chance in this position, 0 to 100, or None without Stockfish. For the chart only."""
     if fen not in CHANCE:
+        if len(CHANCE) > 100_000:  # a public server sees endless positions
+            CHANCE.clear()
         if not EVAL:
             path = find_stockfish()
             EVAL.append(chess.engine.SimpleEngine.popen_uci(path) if path else None)
@@ -270,10 +278,29 @@ def winning_chance(fen):
 
 
 class Handler(BaseHTTPRequestHandler):
+    new_sid = None
+
+    def game(self):
+        """This visitor's game id, from the cookie. A new visitor, or one whose game was dropped, starts fresh."""
+        try:
+            sid = SimpleCookie(self.headers.get("Cookie", "")).get("sid")
+        except CookieError:
+            sid = None
+        sid = sid.value if sid is not None and sid.value in GAMES else None
+        if sid is None:
+            sid = self.new_sid = secrets.token_urlsafe(16)
+            GAMES[sid] = Game()
+            if len(GAMES) > MAX_GAMES:
+                GAMES.popitem(last=False)
+        GAMES.move_to_end(sid)
+        return sid
+
     def send(self, body, kind="application/json", code=200):
         data = body.encode()
         self.send_response(code)
         self.send_header("Content-Type", kind)
+        if self.new_sid:
+            self.send_header("Set-Cookie", f"sid={self.new_sid}; Path=/; HttpOnly; SameSite=Lax")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -284,16 +311,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(PAGE, "text/html; charset=utf-8")
         if url.path == "/api/view":
             with LOCK:
-                return self.send(json.dumps(GAME.view(parse_qs(url.query).get("sel", [None])[0], winning_chance)))
+                game = GAMES[self.game()]
+                return self.send(json.dumps(game.view(parse_qs(url.query).get("sel", [None])[0], winning_chance)))
         self.send("not found", "text/plain", 404)
 
     def do_POST(self):
-        global GAME
         try:
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
+            size = int(self.headers.get("Content-Length", 0))
+            if not 0 <= size <= MAX_BODY:
+                return self.send(json.dumps({"error": "request too large"}), code=413)
+            body = json.loads(self.rfile.read(size) or "{}")
             if not isinstance(body, dict):
                 raise ValueError("expected a JSON object")
             with LOCK:
+                sid = self.game()
                 if self.path == "/api/new":
                     elo, opp = _elo(body.get("elo", 1200)), body.get("opponent_elo")
                     fen = body.get("fen")
@@ -306,24 +337,24 @@ class Handler(BaseHTTPRequestHandler):
                             raise ValueError(f"Stockfish Elo must be {SF_MIN} to {SF_MAX}")
                     if sf:
                         stockfish()  # fail now, not on the first move
-                    GAME = Game(elo, body.get("white", True) in (True, 1, "1", "true"), fen,
+                    GAMES[sid] = Game(elo, body.get("white", True) in (True, 1, "1", "true"), fen,
                                 _elo(opp) if opp not in (None, "") else None, sf, sf_elo or None)
                 elif self.path == "/api/move":
-                    GAME.play(str(body["uci"]))
+                    GAMES[sid].play(str(body["uci"]))
                 elif self.path == "/api/step":
-                    if GAME.stockfish:
-                        GAME.step(stockfish())
+                    if GAMES[sid].stockfish:
+                        GAMES[sid].step(stockfish())
                 elif self.path == "/api/restart":
-                    GAME.restart()
+                    GAMES[sid].restart()
                 elif self.path == "/api/takeback":
-                    GAME.takeback()
+                    GAMES[sid].takeback()
                 elif self.path == "/api/redo":
-                    GAME.redo()
+                    GAMES[sid].redo()
                 elif self.path == "/api/resign":
-                    GAME.resign()
+                    GAMES[sid].resign()
                 else:
                     return self.send("not found", "text/plain", 404)
-                view = json.dumps(GAME.view(chance=winning_chance))
+                view = json.dumps(GAMES[sid].view(chance=winning_chance))
         except (ValueError, KeyError, TypeError) as e:  # bad input: say so, keep the game as it was
             return self.send(json.dumps({"error": f"bad request: {e}"}), code=400)
         self.send(view)
@@ -333,11 +364,15 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    """Serves on localhost:8765 and opens a browser. ALEXANDRITE_HOST and PORT change where it listens
+    (a hosted copy uses 0.0.0.0 and its own port), and then no browser opens."""
     import webbrowser
 
-    print("alexandrite is running at http://localhost:8765 (Ctrl+C to stop)")
-    server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
-    threading.Timer(0.5, webbrowser.open, ["http://localhost:8765"]).start()
+    host, port = os.environ.get("ALEXANDRITE_HOST", "127.0.0.1"), int(os.environ.get("PORT", 8765))
+    server = ThreadingHTTPServer((host, port), Handler)
+    print(f"alexandrite is running at http://{host}:{port} (Ctrl+C to stop)")
+    if host == "127.0.0.1":
+        threading.Timer(0.5, webbrowser.open, [f"http://localhost:{port}"]).start()
     try:
         server.serve_forever()
     finally:
