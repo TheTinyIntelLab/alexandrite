@@ -119,3 +119,14 @@ def test_quiet_normal_move_barely_changes_state():
     s.observe(0, 0, 1200)
     assert abs(s.confidence - NEUTRAL["confidence"]) < 0.05
     assert abs(s.nervousness - NEUTRAL["nervousness"]) < 0.05
+
+
+def test_a_lost_position_keeps_confidence_down_until_it_recovers():
+    s = State()
+    s.observe(-9, -9, 1200)  # hung a queen
+    for _ in range(30):
+        s.observe(0, -9, 1200)  # nothing else happens, but it is still a queen down
+    assert s.confidence < -0.3
+    for _ in range(30):
+        s.observe(0, 0, 1200)  # it fought back to equal
+    assert abs(s.confidence) < 0.02

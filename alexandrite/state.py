@@ -2,7 +2,8 @@
 
 It starts on a baseline set by how strong the opponent is, then moves with the game as the bot
 judges it (its own engine at its own depth, not the truth): small for small swings, big for big
-ones, and it drifts back to the baseline. It then bends the bot's profile and move weights.
+ones, and it drifts back to the baseline. Confidence drifts back to the baseline moved by how
+the position looks to the bot, so a bot that is clearly lost stays deflated instead of forgetting it. It then bends the bot's profile and move weights.
 Every constant here is a starting guess to calibrate.
 """
 import math
@@ -11,6 +12,7 @@ from dataclasses import dataclass, field, replace
 NEUTRAL = {"confidence": 0.0, "nervousness": 0.2, "risk": 0.3, "respect": 0.5}
 LOW = {"confidence": -1.0, "nervousness": 0.0, "risk": 0.0, "respect": 0.0}
 DECAY = 0.15  # share of the gap to neutral closed after every observed move
+LEAN_DOWN, LEAN_UP = 0.6, 0.3  # how far a lost or won position moves confidence's resting point
 
 
 def reactivity(elo):
@@ -78,7 +80,12 @@ class State:
         self.respect += 0.1 * max(0.0, -g) * r  # they hurt me -> a little more respect
         # U-shape: desperate when clearly behind, a little bold when clearly ahead
         self.risk += (0.15 if eval_now < -3 else 0.05 if eval_now > 6 else 0.0) * r
+        # resting point for confidence: the baseline, pulled down when the bot thinks it is losing and
+        # a little up when it thinks it is winning. The bot's own eval, so it can still misjudge.
+        lean = (LEAN_DOWN if eval_now < 0 else LEAN_UP) * r * math.tanh(eval_now / 4)
         for name, neutral in self.base.items():
+            if name == "confidence":
+                neutral = max(LOW[name], min(1.0, neutral + lean))
             v = max(LOW[name], min(1.0, getattr(self, name)))
             v += (neutral - v) * DECAY
             setattr(self, name, max(LOW[name], min(1.0, v)))
