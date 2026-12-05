@@ -504,6 +504,7 @@ function graph() {
   const ping = () => api("/api/ping", {}).catch(() => {});
   ping();
   setInterval(ping, 3000);
+  addEventListener("pagehide", () => navigator.sendBeacon("/api/bye", "{}"));  // the desktop app quits when its window closes
   try {
     for (const [k, svg] of Object.entries(await api("/api/pieces"))) PIECES[k] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
     show(await api("/api/state"));

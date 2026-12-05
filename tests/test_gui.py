@@ -104,15 +104,14 @@ def test_mood_has_a_labelled_point_per_move():
 
 @needs_stockfish
 def test_stockfish_rates_every_move_and_scores_the_position():
-    g = Game(400)
-    g.move("f2f3")  # a weak first move
+    g = Game(400, fen="rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2")  # after 1. f3 e5
+    g.move("g2g4")  # lets Qh4 mate
     g.bot_move()
-    g.move("g2g4")  # the fool's mate setup: a clear blunder if black finds Qh4#
     s = g.state()
     assert all(m["rating"]["label"] in ORDER for m in s["moves"])
-    assert s["moves"][-1]["rating"]["label"] in ("Mistake", "Blunder") or s["moves"][-1]["rating"]["loss"] >= 10
+    assert s["moves"][0]["rating"]["label"] == "Blunder" and s["moves"][0]["rating"]["best_san"] != "g4"
     assert 0 <= s["eval"]["win"] <= 100 and s["eval"]["text"]
-    assert s["summary"]["white"]["accuracy"] is not None and sum(s["summary"]["white"]["counts"].values()) == 2
+    assert s["summary"]["white"]["accuracy"] is not None and sum(s["summary"]["white"]["counts"].values()) == 1
 
 
 @needs_stockfish
@@ -167,4 +166,5 @@ def test_static_files_are_served_and_nothing_else(server):
     for path in ("/static/../gui.py", "/static/..%2Fgui.py", "/static/nope.js", "/static/a/b.css", "/elsewhere"):
         with pytest.raises(urllib.error.HTTPError, match="404"):
             urllib.request.urlopen(server + path)
-    assert json.load(urllib.request.urlopen(server + "/api/ping", b"{}")) == {"ok": True}
+    for path in ("/api/ping", "/api/bye"):
+        assert json.load(urllib.request.urlopen(server + path, b"{}")) == {"ok": True}

@@ -39,7 +39,7 @@ MAX_BODY = 10_000  # bytes; every real request is far smaller
 START = {"elo": 1200, "me": None}  # what a new visitor's game starts with; main() sets it
 LOCK = threading.Lock()  # one move at a time: the bot's search and the shared Stockfish aren't built for two
 ENGINES, CACHE = {}, {}  # Stockfish processes by job ("rate", "play"), and its analyses by FEN
-PINGS = []  # when the page last said it's open, for the desktop app
+PINGS, BYES = [], []  # when the page last said it's open, and when it last said it was closing, for the desktop app
 REASONS = {"CHECKMATE": "checkmate", "STALEMATE": "stalemate", "INSUFFICIENT_MATERIAL": "insufficient material",
            "THREEFOLD_REPETITION": "threefold repetition", "FIVEFOLD_REPETITION": "threefold repetition",
            "FIFTY_MOVES": "fifty moves", "SEVENTYFIVE_MOVES": "fifty moves"}
@@ -293,8 +293,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(size) or "{}")
             if not isinstance(body, dict):
                 raise ValueError("expected a JSON object")
-            if self.path == "/api/ping":
-                PINGS[:] = [time.monotonic()]
+            if self.path in ("/api/ping", "/api/bye"):
+                (PINGS if self.path == "/api/ping" else BYES)[:] = [time.monotonic()]
                 return self.send('{"ok": true}')
             with LOCK:
                 sid = self.game()
@@ -371,16 +371,19 @@ def window(url):
 
 
 def app():
-    """The desktop app: a private server on a free port and a window on it. Quits when the window closes,
-    seen as the app-mode browser exiting or the page's pings stopping."""
+    """The desktop app: a private server on a free port and a window on it. Quits when the window closes:
+    the app-mode browser exits, or the page says bye and doesn't come back within 5 s (a reload pings again),
+    or the pings stop for 150 s (long, because browsers slow timers in background tabs to once a minute)."""
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    proc, opened = window(f"http://127.0.0.1:{server.server_port}/"), time.monotonic()
+    opened = time.monotonic()
 
     def watch():
+        proc = window(f"http://127.0.0.1:{server.server_port}/")  # here, so a browser command that waits can't hold up the server
         while True:
             time.sleep(1)
-            quiet = time.monotonic() - (PINGS[0] if PINGS else opened)
-            if (proc and proc.poll() is not None) or quiet > (15 if PINGS else 120):
+            now, last = time.monotonic(), PINGS[0] if PINGS else opened
+            closed = BYES and BYES[0] > last and now - BYES[0] > 5
+            if (proc and proc.poll() is not None) or closed or now - last > 150:
                 return server.shutdown()
 
     threading.Thread(target=watch, daemon=True).start()
