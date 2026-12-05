@@ -24,7 +24,7 @@ Homepage = "https://github.com/TheTinyIntelLab/alexandrite"
 Paper = "https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf"
 
 [project.scripts]
-alexandrite = "alexandrite.gui:main"
+alexandrite = "alexandrite.__main__:main"
 alexandrite-uci = "alexandrite.play:uci_loop"
 alexandrite-review = "alexandrite.review:main"
 

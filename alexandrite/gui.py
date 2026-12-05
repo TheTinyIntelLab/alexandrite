@@ -241,6 +241,7 @@ def _elo(v):
 
 GAMES = OrderedDict()  # one game per visitor, found by a cookie; the oldest is dropped past MAX_GAMES
 MAX_GAMES = 200
+START = {"elo": 1200, "me": None}  # what a new visitor's game starts with; main() sets it
 MAX_BODY = 10_000  # bytes; every real request is far smaller
 LOCK = threading.Lock()  # one move at a time: the bot's search and the shared Stockfish aren't built for two
 SF = None  # opened the first time Stockfish is asked to play, kept until the server stops
@@ -289,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
         sid = sid.value if sid is not None and sid.value in GAMES else None
         if sid is None:
             sid = self.new_sid = secrets.token_urlsafe(16)
-            GAMES[sid] = Game()
+            GAMES[sid] = Game(START["elo"], opponent_elo=START["me"])
             if len(GAMES) > MAX_GAMES:
                 GAMES.popitem(last=False)
         GAMES.move_to_end(sid)
@@ -308,7 +309,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == "/":
-            return self.send(PAGE, "text/html; charset=utf-8")
+            page = PAGE.replace("id=elo type=number value=1200", f"id=elo type=number value={START['elo']}")
+            if START["me"]:
+                page = page.replace("id=me type=number", f"id=me type=number value={START['me']}")
+            return self.send(page, "text/html; charset=utf-8")
         if url.path == "/api/view":
             with LOCK:
                 game = GAMES[self.game()]
@@ -363,11 +367,13 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def main():
-    """Serves on localhost:8765 and opens a browser. ALEXANDRITE_HOST and PORT change where it listens
+def main(elo=1200, me=None):
+    """Serves on localhost:8765 and opens a browser, with new games against the bot at `elo` (`me` is
+    the player's rating, if known). ALEXANDRITE_HOST and PORT change where it listens
     (a hosted copy uses 0.0.0.0 and its own port), and then no browser opens."""
     import webbrowser
 
+    START.update(elo=elo, me=me)
     host, port = os.environ.get("ALEXANDRITE_HOST", "127.0.0.1"), int(os.environ.get("PORT", 8765))
     server = ThreadingHTTPServer((host, port), Handler)
     print(f"alexandrite is running at http://{host}:{port} (Ctrl+C to stop)")

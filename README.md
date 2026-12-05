@@ -94,21 +94,29 @@ To rebuild the paper, run `tectonic paper/main.tex`.
 
 ## Use
 
-Play it in your browser at http://localhost:8765:
+Run `alexandrite` (or the downloaded executable) in a terminal. It asks for the bot's rating and, if you like, yours, then opens the game in your browser at http://localhost:8765:
 
-```bash
-uv run python -m alexandrite.gui
+```text
+$ alexandrite
+Alexandrite plays like a person of the rating you pick, from 100 to 3000.
+Bot rating [1200]: 1600
+Your rating, so it knows who it's facing [skip]: 1400
 ```
+
+`alexandrite --elo 1600 --me 1400` skips the questions. From a clone, use `uv run alexandrite`.
 
 Put your own rating in "Your Elo" so the bot knows who it's facing. The page charts the bot's mood after every move, and has takeback and redo (the mood rewinds with the board), resign, a large board and an OLED theme. If Stockfish is installed, it can play your side so you can watch the mood against it, with Stockfish's view of the game charted next to the mood. Each browser gets its own game. To serve it to others, set `ALEXANDRITE_HOST=0.0.0.0` and `PORT`.
 
-Run it as a UCI engine for any chess GUI:
+### In a chess program
 
-```bash
-uv run python -m alexandrite.play
-# setoption name UCI_Elo value 1200
-# setoption name UCI_Opponent value none 1500 human you
-```
+Alexandrite is a UCI engine, so it works in any chess program that takes one: Cute Chess, Arena, Banksia, En Croissant, Scid vs. PC, lichess-bot and others. You don't need any flags. When a chess program starts it, it notices there's no terminal and speaks UCI on its own.
+
+1. Add a new engine in the program and pick the file: the downloaded `alexandrite` executable, or the `alexandrite` command from `pip install alexandrite`. On Windows that's `alexandrite.exe` in Python's `Scripts` folder.
+2. Choose UCI as the protocol if asked.
+3. Set its strength in the engine's options with `UCI_Elo` (100 to 3000). `UCI_LimitStrength` is accepted and always on, since the bot always plays at its rating.
+4. Optionally, set `UCI_Opponent` so the bot knows who it's facing. Programs that support it fill it in for you (for example `none 1500 human you`), and it sets the bot's starting mood.
+
+For lichess-bot, set `protocol: uci` and add `UCI_Elo` under `uci_options` in its config. `alexandrite --uci` forces UCI mode if a program runs it in a terminal window.
 
 Play the bands against each other and keep every game:
 

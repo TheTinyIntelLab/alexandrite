@@ -23,6 +23,8 @@ The first public release.
 - `alexandrite-review` reviews a finished game with Stockfish's move ratings next to the bot's mood.
 - A benchmark harness in `bench/`, with results in `benchmarks.md`.
 - Command-line entry points: `alexandrite`, `alexandrite-uci` and `alexandrite-review`.
+- In a terminal, `alexandrite` asks for the bot's rating (and yours) before opening the game. `--elo` and `--me` skip the questions.
+- Chess programs can start `alexandrite` with no flags and get a UCI engine. The UCI side now offers `UCI_LimitStrength`, waits for `stop` in infinite analysis, keeps the bot's mood only while the game continues, and reports bad commands instead of crashing.
 
 ### Paper
 - Revised for the new engine, the tuning and the mood fixes, with a direct test of whether the mood changes play.
