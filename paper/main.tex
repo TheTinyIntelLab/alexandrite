@@ -12,11 +12,11 @@
 \setlength{\emergencystretch}{3em}
 
 \title{Alexandrite: a chess engine that plays from a mood}
-\author{Animesh Singh\\The Tiny Intelligence Lab}
+\author{Animesh Singh\\The Tiny Intelligence Lab \And Arjun Vijay Prakash}
 \date{December 2026}
 \renewcommand{\shorttitle}{Alexandrite: a chess engine that plays from a mood}
-\renewcommand{\undertitle}{Alexandrite v0.2.0 preprint draft, December 2026}
-\hypersetup{pdfauthor={Animesh Singh},pdftitle={Alexandrite: a chess engine that plays from a mood},pdfsubject={Human-like game playing},pdfkeywords={chess, human-like play, emotion, bounded search, prospect theory}}
+\renewcommand{\undertitle}{Alexandrite v1.0.0 preprint, December 2026}
+\hypersetup{pdfauthor={Animesh Singh, Arjun Vijay Prakash},pdftitle={Alexandrite: a chess engine that plays from a mood},pdfsubject={Human-like game playing},pdfkeywords={chess, human-like play, emotion, bounded search, prospect theory}}
 
 \begin{document}
 \maketitle
@@ -286,11 +286,11 @@ Table~\ref{tab:bench} compares the first engine with the faster search, fitted e
 
 \begin{table}[htbp]
 \centering\small
-\caption{The previous engine and Alexandrite 0.2.0 on the same benchmark positions and seed. Human match counts exact matches on 750 held-out Maia-2 test positions at ply 11 or later. The bot uses the person's rating or a fixed setting of 1200.}
+\caption{The previous engine and the engine shipped in Alexandrite 1.0.0 on the same positions and seed. The measurements carry forward from 0.2.0, which uses the same engine. Human match counts exact matches on 750 held-out Maia-2 test positions at ply 11 or later. The bot uses the person's rating or a fixed setting of 1200.}
 \label{tab:bench}
 \begin{tabular}{llrrr}
 \toprule
-Suite & Band & Previous & 0.2.0 & Stockfish 19\\
+Suite & Band & Previous & 1.0.0 & Stockfish 19\\
 \midrule
 Win at Chess (300) & 1200 & 69 & 64 & 236\\
  & 2000 & 116 & 130 & \\
@@ -405,11 +405,11 @@ A small search, a few habits of attention and a four-number mood match one amate
 \section*{Code and data}
 Code, tests, band match games as PGN and the tuning reports are in the Alexandrite repository. Run \texttt{uv run pytest} for the tests, \texttt{python -m alexandrite.match} for the band matches, \texttt{python -m alexandrite.tune} for tuning, \texttt{python -m alexandrite.tune\_rules} and \texttt{python -m alexandrite.train\_habits} for the fitted evaluation and habit prior, and \texttt{bench/run.py} for the benchmark suites. The downloaded games and benchmark files are not redistributed.
 
-\section*{Acknowledgements}
+\section*{Contributions}
 Arjun Vijay Prakash ran the tournament tuning of the 1600 and 2000 bands and wrote the faster search, the fitted evaluation, the habit prior and the benchmark harness.
 
 \section*{AI assistance}
-The author wrote detailed prompts describing what to build, and Claude, an AI model by Anthropic, wrote most of the code from them. The author reviewed and tested the code and is responsible for the results.
+Animesh Singh wrote detailed prompts describing what to build, and Claude, an AI model by Anthropic, wrote most of that code from them. The authors reviewed and tested the code and are responsible for the results.
 
 \bibliographystyle{plainnat}
 \bibliography{references}

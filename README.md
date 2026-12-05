@@ -5,7 +5,7 @@
 
 <div align="center">
   <a href="https://thetinyintelligencelab.vercel.app/"><img src="images/lab_badge.svg" alt="The Tiny Intelligence Lab" /></a>
-  <img src="images/status_badge.svg" alt="Version 0.2.0" />
+  <img src="images/status_badge.svg" alt="Version 1.0.0" />
   <a href="paper/main.pdf"><img src="images/paper_badge.svg" alt="Research preprint draft" /></a>
 </div>
 
@@ -133,7 +133,7 @@ Each game is saved as a replayable PGN, with the bot's mood after every move in 
 
 ## Results
 
-The [benchmark report](benchmarks.md) compares Alexandrite 0.2.0 with the previous engine on six suites. Human move matching rose from 243 to 271 out of 750 held-out positions, with Stockfish 19 at 308 as a reference. At 1200, the release solved 89 of 879 ECM positions, down from 117.
+The [benchmark report](benchmarks.md) compares the engine shipped in Alexandrite 1.0.0 with the previous engine on six suites. Human move matching rose from 243 to 271 out of 750 held-out positions, with Stockfish 19 at 308 as a reference. At 1200, the release solved 89 of 879 ECM positions, down from 117.
 
 The original band matches used 10 games per pairing with colours alternating. The [game replays](matches/results.md) and the preprint cover that run. See the [latest tuning report](tuning.md) for the FIDE classical experiment.
 
@@ -192,9 +192,9 @@ If you use Alexandrite, cite the preprint:
 ```bibtex
 @misc{alexandrite2026,
   title  = {Alexandrite: a chess engine that plays from a mood},
-  author = {Singh, Animesh},
+  author = {Singh, Animesh and Prakash, Arjun Vijay},
   year   = {2026},
-  note   = {The Tiny Intelligence Lab, preprint draft, version 0.2.0},
+  note   = {The Tiny Intelligence Lab, preprint, version 1.0.0},
   url    = {https://github.com/TheTinyIntelLab/alexandrite}
 }
 ```

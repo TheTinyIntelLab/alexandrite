@@ -1,12 +1,12 @@
 # Alexandrite benchmarks
 
-These results compare Alexandrite 0.2.0 with the previous engine on the same positions and seeds. Alexandrite uses one thread and a 33,000-node search budget per move. Stockfish 19 runs without an Elo cap as an external reference for each suite.
+These results compare the engine shipped in Alexandrite 1.0.0 with the previous engine on the same positions and seeds. Version 1.0.0 uses the same engine and checkpoint as 0.2.0, so the original measurements carry forward. Alexandrite uses one thread and a 33,000-node search budget per move. Stockfish 19 runs without an Elo cap as an external reference for each suite.
 
 The fixed samples are 24 Bratko-Kopec positions, 300 Win at Chess positions, 879 ECM positions, 1,500 STS positions, 200 DeepMind ChessBench puzzles and 750 held-out Maia-2 positions. STS awards up to 10 points per position. The Maia-2 sample includes 250 positions per rating group after the first 10 plies. The ChessBench sample uses `random.Random(0).sample` on the 10,000-puzzle file.
 
 ## Results at seed 0
 
-| Benchmark | Setting | Previous engine | Alexandrite 0.2.0 | Change | Stockfish 19 |
+| Benchmark | Setting | Previous engine | Alexandrite 1.0.0 | Change | Stockfish 19 |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Bratko-Kopec | 100 | 0/24 | 2/24 | +2 | 17/24 |
 | Bratko-Kopec | 400 | 1/24 | 2/24 | +1 | 17/24 |
