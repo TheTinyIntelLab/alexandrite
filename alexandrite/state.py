@@ -16,6 +16,7 @@ DECAY = 0.15  # share of the gap to neutral closed after every observed move
 # about 40% of sound moves mistakes at the 0.3 pawn line, so respect drained even against flawless
 # play. At 1.5 it is about 15% at 1200 and 9% at 1600, and it still catches about half of real blunders.
 SURE = 1.5
+RISK_THREAT, RISK_TRADES = 0.5, 0.5  # how hard risk pushes toward threats and away from trades
 LEAN_DOWN, LEAN_UP = 0.6, 0.3  # how far a lost or won position moves confidence's resting point
 
 
@@ -111,13 +112,17 @@ def bend(prof, weights, state, elo, names):
         prof,
         horizon=max(1, prof.horizon - round(1.2 * r * nerv) - round(0.6 * r * careless)),
         candidates=max(4, round(prof.candidates * (1 - 0.5 * r * nerv))),
-        safety_check=max(0.0, prof.safety_check - r * (0.15 * conf + 0.2 * nerv + 0.1 * careless)),
+        # confidence is left out on purpose: skipping the reply check made a winning bot grab defended pieces
+        safety_check=max(0.0, prof.safety_check - r * (0.2 * nerv + 0.1 * careless)),
         temperature=prof.temperature * (1 + r * nerv),
     )
     w = dict(zip(names, weights))
     w["safety"] *= 1 + r * nerv
     w["simplify"] += 0.5 * r * conf
     bold = state.risk - NEUTRAL["risk"]  # zero at neutral, so a calm bot is not nudged
+    # Behind and gambling: go for tactics and threats, keep pieces on. Not "sharpness": it counts the
+    # opponent's forcing replies, so pushing it rewarded leaving pieces hanging.
     w["tactic"] += r * bold * 0.5
-    w["sharpness"] += r * bold * 0.05
+    w["threat"] += r * bold * RISK_THREAT
+    w["simplify"] -= r * bold * RISK_TRADES
     return prof, [w[n] for n in names]

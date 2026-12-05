@@ -145,3 +145,16 @@ def test_respect_holds_up_against_accurate_play():
         s.judge(e, 1200)
         s.observe(0, 0, 1200)
     assert s.respect >= NEUTRAL["respect"] - 0.01
+
+
+def test_confidence_trades_but_does_not_skip_the_reply_check():
+    base = profile(1200)
+    names = list(NAMES)
+    p, w = bend(base, [0.0] * len(names), State(confidence=0.9), 1200, NAMES)
+    assert p.safety_check == base.safety_check and w[names.index("simplify")] > 0
+
+
+def test_risk_goes_for_threats_and_keeps_pieces_on():
+    names = list(NAMES)
+    _, w = bend(profile(1200), [0.0] * len(names), State(risk=0.9), 1200, NAMES)
+    assert w[names.index("threat")] > 0 and w[names.index("tactic")] > 0 and w[names.index("simplify")] < 0

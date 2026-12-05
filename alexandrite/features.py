@@ -84,7 +84,7 @@ def all_features(board, sees=lambda tactic: True):
             _diff(_structure, board, me) - base[_structure],
             # ponytail: counts forcing replies, not how much the evaluation swings
             sum(1 for r in board.legal_moves if board.is_capture(r) or board.gives_check(r)),
-            min(cap_val, mover_val) if captured else 0,
+            cap_val if captured and cap_val >= mover_val else 0,  # an even or better trade, not a grab
         ]
         board.pop()
     return out

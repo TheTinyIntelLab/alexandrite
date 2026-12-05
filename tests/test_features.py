@@ -34,3 +34,10 @@ def test_mate_in_one_dominates():
 def test_vector_has_one_value_per_name():
     for v in all_features(chess.Board()).values():
         assert len(v) == len(NAMES)
+
+
+
+def test_only_even_or_better_captures_count_as_trades():
+    fen = "4k3/8/3p4/4n3/2N5/8/8/4QK2 w - - 0 1"  # a knight on e5, defended by the d6 pawn
+    assert feats(fen, "c4e5")["simplify"] == 3  # knight for knight is a trade
+    assert feats(fen, "e1e5")["simplify"] == 0  # queen for knight is a grab
