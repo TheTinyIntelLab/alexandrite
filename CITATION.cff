@@ -9,6 +9,7 @@ authors:
     affiliation: The Tiny Intelligence Lab
   - family-names: Prakash
     given-names: Arjun Vijay
+    affiliation: The Tiny Intelligence Lab
 version: 1.0.0
 date-released: 2026-12-06
 license: Apache-2.0
@@ -23,6 +24,7 @@ preferred-citation:
       affiliation: The Tiny Intelligence Lab
     - family-names: Prakash
       given-names: Arjun Vijay
+      affiliation: The Tiny Intelligence Lab
   year: 2026
   notes: "Preprint, version 1.0.0"
   url: "https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf"

@@ -81,4 +81,4 @@ Alexandrite's original code is licensed under [Apache 2.0](LICENSE). The ready-m
 
 ## Citation
 
-Use [CITATION.cff](CITATION.cff) to cite the software and the [preprint](paper/main.pdf) by Animesh Singh and Arjun Vijay Prakash.
+Use [CITATION.cff](CITATION.cff) to cite the software and the [preprint](paper/main.pdf) by Animesh Singh and Arjun Vijay Prakash of The Tiny Intelligence Lab.
