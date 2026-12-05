@@ -22,7 +22,7 @@ HERE, DIST = ROOT / "packaging", ROOT / "dist"
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stockfish", default=os.environ.get("STOCKFISH") or ROOT / ".engines/stockfish/stockfish-linux-x86-64-universal")
-    sf = Path(ap.parse_args().stockfish)
+    sf = Path(ap.parse_args().stockfish).resolve()  # PyInstaller reads relative paths from its own temp folder
     if not sf.is_file():
         sys.exit(f"Stockfish not found at {sf}. Pass --stockfish PATH.")
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
