@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use Alexandrite, please cite the preprint."
+title: "Alexandrite"
+abstract: "A human-like chess engine that plays from a mood: a shallow search, human habits of attention and four emotion numbers that react to every move."
+type: software
+authors:
+  - family-names: Singh
+    given-names: Animesh
+    affiliation: The Tiny Intelligence Lab
+version: 0.2.0
+date-released: 2026-12-05
+license: GPL-3.0-or-later
+repository-code: "https://github.com/TheTinyIntelLab/alexandrite"
+keywords: [chess, chess engine, human-like play, emotion]
+preferred-citation:
+  type: article
+  title: "Alexandrite: a chess engine that plays from a mood"
+  authors:
+    - family-names: Singh
+      given-names: Animesh
+      affiliation: The Tiny Intelligence Lab
+  year: 2026
+  notes: "Preprint draft, version 0.2.0"
+  url: "https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf"
