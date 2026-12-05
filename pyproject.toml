@@ -5,7 +5,7 @@ description = "A human-like chess engine that plays from a mood: a shallow searc
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-authors = [{ name = "Animesh Singh" }]
+authors = [{ name = "Animesh Singh" }, { name = "Arjun Vijay Prakash" }]
 keywords = ["chess", "chess-engine", "human-like", "emotion", "uci"]
 classifiers = [
     "Programming Language :: Python :: 3",

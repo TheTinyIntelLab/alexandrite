@@ -192,7 +192,7 @@ If you use Alexandrite, cite the preprint:
 ```bibtex
 @misc{alexandrite2026,
   title  = {Alexandrite: a chess engine that plays from a mood},
-  author = {Singh, Animesh},
+  author = {Singh, Animesh and Prakash, Arjun Vijay},
   year   = {2026},
   note   = {The Tiny Intelligence Lab, preprint, version 1.0.0},
   url    = {https://github.com/TheTinyIntelLab/alexandrite}
