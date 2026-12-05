@@ -9,7 +9,7 @@ authors:
     affiliation: The Tiny Intelligence Lab
 version: 0.2.0
 date-released: 2026-12-05
-license: GPL-3.0-or-later
+license: Apache-2.0
 repository-code: "https://github.com/TheTinyIntelLab/alexandrite"
 keywords: [chess, chess engine, human-like play, emotion]
 preferred-citation:

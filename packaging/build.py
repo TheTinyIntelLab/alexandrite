@@ -35,7 +35,7 @@ def main():
     staged = work / "stockfish" / ("stockfish.exe" if win else "stockfish")
     staged.parent.mkdir()
     shutil.copy2(sf, staged)
-    notices = [HERE / "STOCKFISH.md"] + [sf.parent / n for n in ("Copying.txt", "AUTHORS") if (sf.parent / n).is_file()]
+    notices = [HERE / "THIRD-PARTY.md"] + [sf.parent / n for n in ("Copying.txt", "AUTHORS") if (sf.parent / n).is_file()]
 
     def pyinstaller(name, script, *extra, onefile=True):
         subprocess.run([sys.executable, "-m", "PyInstaller", "--onefile" if onefile else "--onedir", "--noconfirm",

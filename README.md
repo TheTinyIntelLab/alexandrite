@@ -183,7 +183,7 @@ The mood is the weakest part of the evidence. Its constants are hand-set and unt
 
 ## License
 
-Alexandrite is free software under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
+Alexandrite's code is under the Apache License 2.0. See [LICENSE](LICENSE). The ready-made app and engine also bundle python-chess (GPL-3.0 or later) and, in the app, Stockfish (GPL-3.0), so those downloads as a whole come under the GPL. [packaging/THIRD-PARTY.md](packaging/THIRD-PARTY.md) has the details.
 
 ## Citation
 

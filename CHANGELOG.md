@@ -10,6 +10,9 @@ The first public release.
 - A small learned habit prior (`habits.py`) ranks the moves the bot notices and nudges its pick toward moves people at its rating play. It switches off when the bot skips checking the opponent's reply.
 - The 1600 and 2000 bands are tuned on FIDE classical games from the Lichess broadcast database.
 
+### License
+- Alexandrite's code is now under the Apache License 2.0. The ready-made builds bundle GPL software (python-chess, Stockfish) and say so in THIRD-PARTY.md.
+
 ### Mood
 - The mood compares the bot's views at the same depth, so a quiet reply no longer looks like a gift.
 - Confidence settles lower while the bot thinks it is losing, and higher while it thinks it is winning.
