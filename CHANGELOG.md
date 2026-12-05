@@ -9,7 +9,7 @@ The first stable release. The engine, the mood and the app are the same as in 0.
 The first public release.
 
 ### Engine
-- Faster search: principal variation search, late move reductions, null move, check extensions, history and killer ordering, and pruning of losing captures on deep looks. With the same 33,000-node budget, the 3000 band looks 5.2 plies ahead instead of 3.75.
+- Faster search: principal variation search, late move reductions, null move, check extensions, history and killer ordering, and pruning of losing captures on deep looks. The 3000 band reaches an average of 5.2 plies with a 33,000-node budget.
 - The evaluation's weights are fitted to who won 96,000 classical tournament games, never to engine scores.
 - A small learned habit prior (`habits.py`) ranks the moves the bot notices and nudges its pick toward moves people at its rating play. It switches off when the bot skips checking the opponent's reply.
 - The 1600 and 2000 bands are tuned on FIDE classical games from the Lichess broadcast database.
