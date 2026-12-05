@@ -95,3 +95,46 @@ def test_bad_requests_get_an_error_not_a_dropped_connection():
         assert ok["white"] is False and ok["moves"].startswith("1.")  # "false" means black, so the bot opened
     finally:
         server.shutdown()
+
+
+def test_mood_chart_gets_a_point_per_move_and_rewinds_with_takeback():
+    g = Game(400, white=False)  # the bot opens, so its first point is its own move
+    by = [p["by"] for p in g.view()["trace"]]
+    assert by == ["", "bot"] and g.view()["trace"][1]["label"].startswith("1. ")
+    g.play(g.view()["legal"][0])
+    t = g.view()["trace"]
+    assert [p["by"] for p in t] == ["", "bot", "you", "bot"] and t[2]["label"].startswith("1... ")
+    assert set(g.view()["base"]) == {"confidence", "nervousness", "risk", "respect"}
+    g.takeback()
+    assert len(g.view()["trace"]) == 2
+
+
+def test_start_over_goes_back_to_the_first_position_and_keeps_redo():
+    g = Game(400)
+    g.play("e2e4")
+    g.play("d2d4")
+    g.restart()
+    assert g.board.fen() == chess.STARTING_FEN and len(g.view()["trace"]) == 1 and g.view()["can_redo"]
+
+
+def test_stockfish_plays_your_side_and_you_cannot():
+    from alexandrite.review import find_stockfish
+
+    path = find_stockfish()
+    if not path:
+        pytest.skip("no stockfish")
+    import chess.engine
+
+    g = Game(400, stockfish=True, sf_elo=1320)
+    assert g.view()["legal"] == [] and g.view()["status"] == "Stockfish to move"
+    with chess.engine.SimpleEngine.popen_uci(path) as sf:
+        g.step(sf)
+        g.step(sf)
+    assert len(g.board.move_stack) == 4 and [p["by"] for p in g.view()["trace"]][1:] == ["you", "bot"] * 2
+
+
+def test_winning_chance_is_shown_from_the_bots_side_and_only_when_asked():
+    g = Game(400)  # you are white, so the bot is black
+    g.play("e2e4")
+    assert all(p["win"] is None for p in g.view()["trace"])
+    assert all(p["win"] == 20 for p in g.view(chance=lambda fen: 80)["trace"])

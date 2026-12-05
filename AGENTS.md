@@ -16,7 +16,7 @@ The project is written in plain Python with python-chess and numpy. It has no tr
 
 These aren't style preferences. A pull request that breaks one gets closed.
 
-1. **Stockfish is a referee, never a teacher.** It grades moves (how much winning chance each move gave away) and nothing else. Don't fit any evaluation weight to Stockfish scores, don't train anything on them, don't use them to pick the bot's moves, and don't import `judge.py` from anything the bot runs at play time. Stockfish appears only in `judge.py`, `tune.py` and `calibrate.py`.
+1. **Stockfish is a referee, never a teacher.** It grades moves (how much winning chance each move gave away) and nothing else. Don't fit any evaluation weight to Stockfish scores, don't train anything on them, don't use them to pick the bot's moves, and don't import `judge.py` from anything the bot runs at play time. Stockfish appears only in `judge.py`, `tune.py`, `calibrate.py`, `review.py` (the game reviewer, which rates moves after a game is over) and `gui.py` (where Stockfish can play the human's side as the bot's opponent, and a chart shows its view of the game next to the mood; the bot never sees it).
 2. **Strip engine output from game data.** Lichess broadcast games carry Stockfish evals in comments and `?!`/`??` marks computed from them. `fetch.py` strips both. If you add a data source, strip it there too.
 3. **A tuning pull request changes settings, not code.** It touches `alexandrite/foresight.py` (the band settings), `tuning.md` (the report) and `matches/` (band-vs-band games), and nothing else. If you find a bug or need a code change to finish, stop and put it in a separate pull request with its own explanation and tests.
 4. **Don't commit data or binaries.** Keep downloaded games outside the repository (the script uses `..\fide-games`). Keep new replay PGNs, Stockfish, build artifacts, `logs/` and `.venv/` out of the commit. Publish match scores as Markdown.
@@ -45,7 +45,8 @@ alexandrite/
                 database and saves them as PGN.
   match.py      bands play each other; saves PGNs and matches/results.md.
   calibrate.py  anchors a band against Stockfish at a limited strength.
-  gui.py, play.py   browser game and UCI engine.
+  gui.py, play.py   browser game (with per-move mood charts, and Stockfish as an optional
+                opponent) and UCI engine.
   net.py, train_net.py   an experimental learned evaluation, off by default. Leave it alone.
 tests/          pytest suite. Tests that need Stockfish skip if it's missing.
 paper/          the preprint (LaTeX source and built PDF).

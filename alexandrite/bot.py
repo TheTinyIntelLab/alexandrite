@@ -12,7 +12,7 @@ import random
 from . import engine, habits
 from .features import NAMES, all_features
 from .foresight import noticed, profile, salient
-from .state import State, bend
+from .state import NEUTRAL, State, bend
 
 # The engine score already holds material and safety, so those two features weigh nothing by
 # default. The rest is personality on top of the engine, and the state bends it.
@@ -45,6 +45,14 @@ class Bot:
         self.after = None  # how the position looked to the bot right after its last move
         # judging depth: low bands only settle captures, high bands look a couple of plies on
         self.judge_plies = min(2, (self.base.horizon - 1) // 2)
+        self.trace = []  # (moves played, mood) every time the mood moved, for the GUI's charts
+        self._mark(0)
+
+    def _mark(self, ply):
+        mood = {k: getattr(self.state, k) for k in NEUTRAL}
+        if self.trace and self.trace[-1][0] == ply:
+            self.trace.pop()
+        self.trace.append((ply, mood))
 
     def _noise(self):
         return self.rng.gauss(0, 0.5 * self.base.temperature)  # low bands misjudge more
@@ -69,6 +77,7 @@ class Bot:
 
     def choose(self, board):
         self.observe(board)
+        self._mark(len(board.move_stack))
         if not any(board.legal_moves):
             return None
         prof, rng = self.base, self.rng
@@ -111,4 +120,5 @@ class Bot:
         board.pop()
         if self.emotions:  # it judges its own move the same way it judges the player's, once it lets go
             self.state.regret(engine.judge(board, pick, 1 + self.judge_plies, self.base.breadth), self.elo)
+        self._mark(len(board.move_stack) + 1)
         return pick
