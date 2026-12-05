@@ -133,7 +133,7 @@ Each game is saved as a replayable PGN, with the bot's mood after every move in 
 
 ## Results
 
-Benchmark suites (Bratko-Kopec, Win at Chess, ECM, STS, ChessBench puzzles, human move matching) before and after the search, evaluation and habit changes are in [benchmarks.md](benchmarks.md), with A/B games against the previous version. In short, human move matching rose from 243 to 271 of 750 positions (Stockfish 19 gets 308), the 3000 band now searches 5.2 plies deep instead of 3.75 on the same budget, and the new version beat the old one 0.65 to 0.75 in 20-game matches at 1200, 2000 and 3000. The endgame and tactics suite ECM at 1200 got worse, from 117 to 89 of 879.
+The [benchmark report](benchmarks.md) compares Alexandrite 0.2.0 with the previous engine on six suites. Human move matching rose from 243 to 271 out of 750 held-out positions, with Stockfish 19 at 308 as a reference. At 1200, the release solved 89 of 879 ECM positions, down from 117.
 
 The original band matches used 10 games per pairing with colours alternating. The [game replays](matches/results.md) and the preprint cover that run. See the [latest tuning report](tuning.md) for the FIDE classical experiment.
 

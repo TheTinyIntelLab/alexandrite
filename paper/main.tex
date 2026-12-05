@@ -22,7 +22,7 @@
 \maketitle
 
 \begin{abstract}
-Most human-like chess engines learn to predict the moves people play. Alexandrite instead builds a small model of how a person of a given rating chooses: a shallow search of its own, a few habits of attention, and a four-part mood (confidence, nervousness, risk and respect) that reacts to every move as the bot's own engine judges it. Stockfish is used only as an outside referee and never shapes play. We describe the design, the psychology behind each part, and what building it taught us. A mood driven only by surprise misses losses the bot saw coming. Feelings attached to the wrong move caused sharp confidence drops on harmless moves. A mood counted in pawns instead of winning chances cheered up a lost bot every time the opponent failed to finish it off. And matching people's average error rate does not pin down how they play. With bounded tuning on 450 games from one amateur account, the 100, 400 and 800 bands give away 8.2\%, 7.8\% and 4.8\% win chance per move, against 8.7\%, 6.8\% and 4.8\% for the people. A faster search, evaluation weights fitted to who won 96,000 tournament games, and a small learned prior over the moves people play raised human move matching from 243 to 271 of 750 moves and beat the previous version in head-to-head games at all three bands tested. A direct test of the mood was less flattering. With the moods the bot really had during games, it changed 13\% of its moves, while a new random seed changed 42\%, and the changed moves were not reliably better or worse. The mood follows the game, but at realistic levels it barely steers the play.
+Most human-like chess engines learn to predict the moves people play. Alexandrite instead builds a small model of how a person of a given rating chooses: a shallow search of its own, a few habits of attention, and a four-part mood (confidence, nervousness, risk and respect) that reacts to every move as the bot's own engine judges it. Stockfish is used only as an outside referee and never shapes play. We describe the design, the psychology behind each part, and what building it taught us. A mood driven only by surprise misses losses the bot saw coming. Feelings attached to the wrong move caused sharp confidence drops on harmless moves. A mood counted in pawns instead of winning chances cheered up a lost bot every time the opponent failed to finish it off. And matching people's average error rate does not pin down how they play. With bounded tuning on 450 games from one amateur account, the 100, 400 and 800 bands give away 8.2\%, 7.8\% and 4.8\% win chance per move, against 8.7\%, 6.8\% and 4.8\% for the people. A faster search, evaluation weights fitted to who won 96,000 tournament games, and a small learned prior over the moves people play raised human move matching from 243 to 271 of 750 moves. A direct test of the mood was less flattering. With the moods the bot really had during games, it changed 13\% of its moves, while a new random seed changed 42\%, and the changed moves were not reliably better or worse. The mood follows the game, but at realistic levels it barely steers the play.
 \end{abstract}
 \noindent\textbf{Keywords:} chess; human-like play; bounded search; emotion; loss aversion; skill calibration.
 
@@ -175,7 +175,7 @@ The low bands used up to 300 positions per band, Stockfish at depth 10 and six r
 The evaluation weights were fitted by logistic regression to who went on to win, on 579,000 quiet positions from 96,000 classical tournament games where both players were rated 1,800 or more. The scale was fixed first by fitting only how sharply the hand-set evaluation predicts the result, so the fitted weights stay in pawns, and every weight was pulled gently toward its hand-set value. On held-out games the log loss fell from 0.6353 to 0.6277. A fit to Lichess rapid games did about as well, and we kept the tournament fit because it solved slightly more tactics on a development set. The habit prior was fitted the same way to the moves played in the Maia-2 training games, with no overlap with the test positions used below.
 
 \section{Results}
-The results come from three versions of the code. The low-band tuning, the first self-play matches and Table~\ref{tab:top} used the first engine. The benchmark suites and head-to-head games in Section~\ref{sec:bench} compare that engine with the faster search, fitted evaluation and habit prior. The mood tests in Section~\ref{sec:moodtest} ran with the mood fixes of Section~\ref{sec:discoveries} but before the new search and habits were merged.
+The results come from three versions of the code. The low-band tuning, the first self-play matches and Table~\ref{tab:top} used the first engine. The benchmark suites in Section~\ref{sec:bench} compare that engine with the faster search, fitted evaluation and habit prior. The mood tests in Section~\ref{sec:moodtest} ran with the mood fixes of Section~\ref{sec:discoveries}, before the new search and habits were in use.
 
 \subsection{Low bands}
 Table~\ref{tab:low} and Figure~\ref{fig:low} compare the bot with the human players on the same positions. Before tuning, the bot gave away 1.5 to 3 times as much per move as the people did, and blundered two to five times as often. After tuning, all three bands are within one point of the humans on mean loss and within two points on blunder rate.
@@ -282,22 +282,20 @@ Band & Humans & Bot before & Bot after\\
 \end{table}
 
 \subsection{The faster engine and the habit prior}\label{sec:bench}
-Table~\ref{tab:bench} compares the first engine with the faster search, fitted evaluation and habit prior on standard test suites and on human move matching. Every column uses the same positions and seeds, and the bot is seeded by position, so runs repeat exactly. Stockfish 19 at full strength is a reference column only.
+Table~\ref{tab:bench} compares the first engine with the faster search, fitted evaluation and habit prior on standard test suites and on human move matching. Every column uses the same positions and seeds, and the bot is seeded by position, so runs repeat exactly. Stockfish 19 runs without an Elo cap as an external reference.
 
 \begin{table}[htbp]
 \centering\small
-\caption{Benchmark suites before and after the search, evaluation and habit changes (seed 0). Human match is the share of 750 held-out positions from the Maia-2 test set, at ply 11 or later, where the bot plays the move the person played, with the bot set to the person's rating or to 1200. The STS rows at 2000 and 3000 come from a candidate commit that differs from the final code only in two late fixes that mostly affect the low bands.}
+\caption{The previous engine and Alexandrite 0.2.0 on the same benchmark positions and seed. Human match counts exact matches on 750 held-out Maia-2 test positions at ply 11 or later. The bot uses the person's rating or a fixed setting of 1200.}
 \label{tab:bench}
 \begin{tabular}{llrrr}
 \toprule
-Suite & Band & Before & After & Stockfish 19\\
+Suite & Band & Previous & 0.2.0 & Stockfish 19\\
 \midrule
 Win at Chess (300) & 1200 & 69 & 64 & 236\\
  & 2000 & 116 & 130 & \\
  & 3000 & 124 & 127 & \\
 STS points (15,000) & 1200 & 4,254 & 5,333 & 12,595\\
- & 2000 & 5,385 & 5,880 & \\
- & 3000 & 5,352 & 5,723 & \\
 ChessBench puzzles (200) & 1200 & 98 & 105 & 198\\
  & 3000 & 121 & 136 & \\
 ECM (879) & 1200 & 117 & 89 & 585\\
@@ -307,7 +305,7 @@ Human move match (750) & person's rating & 243 & 271 & 308\\
 \end{tabular}
 \end{table}
 
-The habit prior accounts for most of the human matching: with the candidates ordered by habit instead of shuffled, matching at 1200 on a development set rose from 238 to 266. Two rows did not improve. Win at Chess at 1200 is noise, since over four seeds the old version averages 63.0 and the new one 62.5. ECM at 1200 is a real regression, from 117 to 89, which no single switch undoes. In 20 games per band from balanced openings, with moods on, the new version scored 0.75 against the old at 1200, 0.65 at 2000 and 0.73 at 3000, about $+110$ to $+190$ Elo with a 95\% margin near $\pm150$.
+The habit prior accounts for most of the human matching: with the candidates ordered by habit instead of shuffled, matching at 1200 on a development set rose from 238 to 266. At 1200, the release solved 64 of 300 Win at Chess positions at seed 0, down from 69. It also solved 89 of 879 ECM positions, down from 117.
 
 \subsection{Does the mood change play?}\label{sec:moodtest}
 The tests above switch the mood off or leave it at its baseline. We tested the mood directly in two ways, both on the version with the mood fixes but before the faster search and habits.
@@ -399,7 +397,7 @@ Band numbers are not calibrated ratings. In 10 games per band against Stockfish 
 
 The mood is the weakest part of the evidence. Its constants are hand-set and untested against people. In real games it changes one move in eight, much less than the bot's own randomness, and not reliably for better or worse. Negative confidence does not bend play at all. Nervousness hurts play in a straight line and does not model the helpful middle of the arousal curve \citep{yerkes1908}. Risk, after its fix, may cost too much. The mood tests ran before the habit prior was added, and the habit pull competes with the mood in the same softmax, so the mood's share of decisions may now be smaller still.
 
-The habit prior also changes what the project claims. Most of the gain in human move matching comes from a model fitted to the moves people played, which is the approach of Maia in miniature, and not from the mood or the attention habits. It is small, linear and readable, and it is gated by the mood's safety check, but the claim that Alexandrite was never trained on moves no longer holds. Finally, self-play and head-to-head scores rest on 10 or 20 games per pairing, and the results in this paper come from three versions of the code.
+The habit prior also changes what the project claims. Most of the gain in human move matching comes from a model fitted to the moves people played, which is the approach of Maia in miniature, and not from the mood or the attention habits. It is small, linear and readable, and it is gated by the mood's safety check, but the claim that Alexandrite was never trained on moves no longer holds. Finally, self-play scores rest on 10 or 20 games per pairing, and the results in this paper come from three versions of the code.
 
 \section{Conclusion}
 A small search, a few habits of attention and a four-number mood match one amateur's error rates at three rating bands and keep a clean strength order from 100 to 2000. A faster search, evaluation weights fitted to game results and a small learned habit prior made the bot stronger and more human-like, and Stockfish still never takes part in play. The mood now follows the game the way its design says: it stays down in lost positions, ignores mistakes it cannot be sure of, and reacts to its own blunders when it plays them. But at the levels real games produce, it barely changes the moves. The next steps are to make realistic moods change play in their intended direction, to test the mood against how people actually react, to gather human data for 1200, and to calibrate the bands against rated opponents.
