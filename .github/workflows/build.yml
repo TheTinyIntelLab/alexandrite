@@ -15,11 +15,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            stockfish: stockfish-ubuntu-x86-64-avx2.tar
+            stockfish: stockfish-linux-x86-64-universal.tar.gz
           - os: windows-latest
-            stockfish: stockfish-windows-x86-64-avx2.zip
+            stockfish: stockfish-windows-x86-64-universal.zip
           - os: macos-latest
-            stockfish: stockfish-macos-m1-apple-silicon.tar
+            stockfish: stockfish-macos-universal.tar.gz
     runs-on: ${{ matrix.os }}
     defaults:
       run:
