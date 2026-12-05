@@ -294,6 +294,7 @@ def judge(b, move, here, there):
     label = grade(loss, move == best_move or loss < 0.5, b.legal_moves.count() == 1,
                   sacrifice(b, move) and before < 90 and after >= 30, only)
     return {"label": label, "loss": round(loss, 1), "best": b.san(best_move), "best_uci": best_move.uci(),
+            "win": round(after if b.turn == chess.WHITE else 100 - after, 1),  # White's chance after the move
             "accuracy": round(max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * loss) - 3.1669)), 1)}
 
 

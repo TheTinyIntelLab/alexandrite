@@ -191,7 +191,7 @@ class Game:
             walk.push(m)
             moves.append({"san": san, "uci": m.uci(), "by": by, "fen": walk.fen(), "rating": r and {
                 "label": r["label"], "loss": r["loss"], "best_san": r["best"], "best_uci": r["best_uci"],
-                "accuracy": r["accuracy"]}})
+                "accuracy": r["accuracy"], "win": r["win"]}})
         summary = {}
         for color in (chess.WHITE, chess.BLACK):
             mine = [m["rating"] for m, c in zip(moves, self._colors()) if c == color and m["rating"]]
