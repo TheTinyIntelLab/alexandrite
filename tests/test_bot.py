@@ -77,3 +77,15 @@ def test_opponent_strength_sets_the_starting_mood():
 
 def test_band_without_moves_returns_none():
     assert Bot(400).choose(chess.Board("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")) is None
+
+
+def test_the_reply_the_bot_expected_does_not_move_its_outlook():
+    """No sawtooth: the side to move used to look half a pawn better, so every reply looked like a gift."""
+    from alexandrite import engine
+
+    for band in (800, 1200, 1600):
+        bot, b = Bot(band, seed=1), chess.Board()
+        b.push(bot.choose(b))
+        replies = engine.scores(b, list(b.legal_moves), bot.judge_plies + 1)
+        b.push(max(replies, key=replies.get))  # the reply the bot itself thinks is best
+        assert abs(bot.look(b) - bot.after) < 0.05, band

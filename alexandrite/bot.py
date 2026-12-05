@@ -57,10 +57,10 @@ class Bot:
     def _noise(self):
         return self.rng.gauss(0, 0.5 * self.base.temperature)  # low bands misjudge more
 
-    def look(self, board):
-        """How good the position looks to the side to move, at the bot's judging depth.
+    def look(self, board, ahead=0):
+        """How good the position looks to the side to move, at the bot's judging depth plus `ahead`.
         Full width: a capped list here made the bot miss replies and swing on quiet moves."""
-        return engine.position(board, self.judge_plies)
+        return engine.position(board, self.judge_plies + ahead)
 
     def observe(self, board):
         """Judge the player's last move and let the state react."""
@@ -116,7 +116,9 @@ class Bot:
         top = max(vals)
         pick = rng.choices(deep, [math.exp(v - top) for v in vals])[0]
         board.push(pick)
-        self.after = -self.look(board)
+        # One ply deeper, so this ends with the bot to move, like the look after the opponent replies.
+        # At equal depth whoever is to move looks about half a pawn better, and every reply looked like a gift.
+        self.after = -self.look(board, 1)
         board.pop()
         if self.emotions:  # it judges its own move the same way it judges the player's, once it lets go
             self.state.regret(engine.judge(board, pick, 1 + self.judge_plies, self.base.breadth), self.elo)
