@@ -5,7 +5,7 @@
 
 <div align="center">
   <a href="https://thetinyintelligencelab.vercel.app/"><img src="images/lab_badge.svg" alt="The Tiny Intelligence Lab" /></a>
-  <img src="images/status_badge.svg" alt="Version 0.2.0" />
+  <img src="images/status_badge.svg" alt="Version 1.0.0" />
   <a href="paper/main.pdf"><img src="images/paper_badge.svg" alt="Research preprint draft" /></a>
 </div>
 
@@ -194,7 +194,7 @@ If you use Alexandrite, cite the preprint:
   title  = {Alexandrite: a chess engine that plays from a mood},
   author = {Singh, Animesh},
   year   = {2026},
-  note   = {The Tiny Intelligence Lab, preprint draft, version 0.2.0},
+  note   = {The Tiny Intelligence Lab, preprint, version 1.0.0},
   url    = {https://github.com/TheTinyIntelLab/alexandrite}
 }
 ```

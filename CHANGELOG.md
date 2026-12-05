@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0 (December 2026)
+
+The first stable release. The engine, the mood and the app are the same as in 0.2.0. From here on, version numbers follow semantic versioning: the UCI options, the command-line flags and the Python entry points only change in a new major version.
+
 ## 0.2.0 (December 2026)
 
 The first public release.

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alexandrite</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main class="app">
+  <section class="stage">
+    <div class="evalbar" id="evalbar" title="Stockfish's evaluation. The bot never sees it.">
+      <div class="evalfill" id="evalfill"></div><span id="evaltext"></span>
+    </div>
+    <div class="boardcol">
+      <div class="player" id="top"></div>
+      <div class="boardwrap">
+        <div class="board" id="board"></div>
+        <svg class="arrows" id="arrows" viewBox="0 0 8 8"></svg>
+      </div>
+      <div class="player" id="bottom"></div>
+      <div class="coach" id="coach"></div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="panelhead">
+      <h1>Alexandrite</h1>
+      <span class="status" id="status"></span>
+    </div>
+    <div class="moves" id="moves"></div>
+    <div class="nav">
+      <button id="first" title="First move">&laquo;</button>
+      <button id="prev" title="Previous move (left arrow)">&lsaquo;</button>
+      <button id="next" title="Next move (right arrow)">&rsaquo;</button>
+      <button id="last" title="Back to the game">&raquo;</button>
+    </div>
+    <div class="controls">
+      <button id="takeback">Take back</button>
+      <button id="pause" hidden>Pause</button>
+      <button id="resign">Resign</button>
+      <button id="newgame" class="primary">New game</button>
+    </div>
+    <div class="controls small">
+      <button id="flip">Flip board</button>
+      <button id="evaltoggle">Eval bar</button>
+      <button id="reviewbtn" hidden>Game review</button>
+    </div>
+    <h2>The bot's mood</h2>
+    <div class="mood" id="mood"></div>
+    <p class="note">Four numbers that react to every move, as the bot sees it with its own small engine. The dashed line is where each one settles. Stockfish rates the moves for you; the bot never sees its view.</p>
+    <p class="note warn" id="nosf" hidden>Stockfish wasn't found, so moves aren't rated. Install it, or put it next to this app, to see ratings.</p>
+  </aside>
+</main>
+
+<div class="overlay" id="setup" hidden>
+  <form class="card" id="setupform">
+    <h1>Play Alexandrite</h1>
+    <p class="lead">A chess bot that plays like a person of the rating you pick, nerves included.</p>
+    <label class="field">Bot rating <b id="elovalue">1200</b>
+      <input type="range" id="elo" min="100" max="3000" step="100" value="1200">
+    </label>
+    <div class="chips" id="presets"></div>
+    <label class="field">Your rating <span class="hint">optional, sets the bot's first impression</span>
+      <input type="number" id="me" min="100" max="3000" step="50" placeholder="Skip">
+    </label>
+    <div class="field">You play
+      <div class="seg" id="color">
+        <button type="button" data-v="white">White</button><button type="button" data-v="random">Random</button><button type="button" data-v="black">Black</button>
+      </div>
+    </div>
+    <div class="field">Who moves for you
+      <div class="seg" id="opponent">
+        <button type="button" data-v="you">I do</button><button type="button" data-v="stockfish">Stockfish (I watch)</button>
+      </div>
+    </div>
+    <label class="field" id="sfrow" hidden>Stockfish rating <span class="hint">1320 to 3190, empty for full strength</span>
+      <input type="number" id="sfelo" min="1320" max="3190" step="100" placeholder="Full strength">
+    </label>
+    <label class="check"><input type="checkbox" id="live" checked> Rate my moves as I play</label>
+    <div class="cardfoot">
+      <button type="button" id="cancel">Cancel</button>
+      <button type="submit" class="primary big">Play</button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="over" hidden>
+  <div class="card wide">
+    <h1 id="resulttitle"></h1>
+    <p class="lead" id="resultline"></p>
+    <div id="review"></div>
+    <div class="cardfoot">
+      <button type="button" id="toboard">Review on the board</button>
+      <button type="button" class="primary big" id="again">New game</button>
+    </div>
+  </div>
+</div>
+
+<div class="promo" id="promo" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
