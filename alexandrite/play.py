@@ -11,38 +11,72 @@ import chess
 from .bot import Bot
 
 
+ELO_MIN, ELO_MAX = 100, 3000
+
+
+def _option(t):
+    """setoption name <name, maybe several words> [value <value, maybe several words>] -> (name, value)."""
+    i = t.index("value") if "value" in t else len(t)
+    return " ".join(t[2:i]), t[i + 1:]
+
+
 def uci_loop(inp=sys.stdin, out=sys.stdout):
-    board, elo, opp, bot = chess.Board(), 1200, None, None
+    """Speak UCI to a chess program. Set strength with UCI_Elo (UCI_LimitStrength is accepted, and the bot
+    always plays at its rating). The bot keeps its mood across a game, and starts fresh when a position
+    doesn't continue the last one."""
+    board, elo, opp, bot, held = chess.Board(), 1200, None, None, None
+
+    def say(*lines):
+        print(*lines, sep="\n", file=out)
+        out.flush()
+
     for line in inp:
         t = line.split()
         if not t:
             continue
-        if t[0] == "uci":
-            print("id name alexandrite", "id author TheTinyIntelLab",
-                  "option name UCI_Elo type spin default 1200 min 100 max 3000",
-                  "option name UCI_Opponent type string default none", "uciok", sep="\n", file=out)
-        elif t[0] == "isready":
-            print("readyok", file=out)
-        elif t[0] == "setoption" and "UCI_Elo" in t:
-            elo, bot = int(t[-1]), None
-        elif t[0] == "setoption" and "UCI_Opponent" in t:
-            # standard form: value <title> <elo or none> <computer|human> <name>
-            v = t[t.index("value") + 1 :] if "value" in t else []
-            opp, bot = (int(v[1]) if len(v) > 1 and v[1].isdigit() else None), None
-        elif t[0] == "ucinewgame":
-            board, bot = chess.Board(), None
-        elif t[0] == "position":
-            i = t.index("moves") if "moves" in t else len(t)
-            board = chess.Board() if t[1] == "startpos" else chess.Board(" ".join(t[2:i]))
-            for m in t[i + 1 :]:
-                board.push_uci(m)
-        elif t[0] == "go":
-            bot = bot or Bot(elo, opponent_elo=opp)  # kept across moves so its state carries through the game
-            m = bot.choose(board)
-            print("bestmove", m.uci() if m else "0000", file=out)
-        elif t[0] == "quit":
-            break
-        out.flush()
+        try:
+            if t[0] == "uci":
+                say("id name Alexandrite", "id author TheTinyIntelLab",
+                    "option name UCI_LimitStrength type check default true",
+                    f"option name UCI_Elo type spin default 1200 min {ELO_MIN} max {ELO_MAX}",
+                    "option name UCI_Opponent type string default none", "uciok")
+            elif t[0] == "isready":
+                say("readyok")
+            elif t[0] == "setoption" and len(t) > 2:
+                name, value = _option(t)
+                if name.lower() == "uci_elo" and value:
+                    elo, bot = max(ELO_MIN, min(ELO_MAX, int(value[0]))), None
+                elif name.lower() == "uci_opponent":
+                    # standard form: value <title> <elo or none> <computer|human> <name>
+                    opp, bot = (int(value[1]) if len(value) > 1 and value[1].isdigit() else None), None
+            elif t[0] == "ucinewgame":
+                board, bot = chess.Board(), None
+            elif t[0] == "position":
+                i = t.index("moves") if "moves" in t else len(t)
+                new = chess.Board() if t[1] == "startpos" else chess.Board(" ".join(t[2:i]))
+                for m in t[i + 1:]:
+                    new.push_uci(m)
+                same_game = new.root().fen() == board.root().fen() and new.move_stack[:len(board.move_stack)] == board.move_stack
+                board, bot = new, bot if same_game else None
+            elif t[0] == "go":
+                bot = bot or Bot(elo, opponent_elo=opp)  # kept across moves so its mood carries through the game
+                try:
+                    m = bot.choose(board)
+                except Exception as e:  # never leave a chess program waiting: say what broke and play something legal
+                    say(f"info string alexandrite error: {e}")
+                    m, bot = next(iter(board.legal_moves), None), None
+                best = f"bestmove {m.uci() if m else '0000'}"
+                if "infinite" in t or "ponder" in t:
+                    held = best  # the protocol says to wait for stop
+                else:
+                    say(best)
+            elif t[0] in ("stop", "ponderhit") and held:
+                say(held)
+                held = None
+            elif t[0] == "quit":
+                break
+        except (ValueError, IndexError) as e:  # a malformed command: report it and keep going
+            say(f"info string alexandrite ignored '{line.strip()}': {e}")
 
 
 def play(white, black, max_plies=300):
