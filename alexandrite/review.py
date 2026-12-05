@@ -8,7 +8,7 @@ line from any move, flip the board, and copy the FEN or PGN. Band-match games ca
 after every move, shown as bars. If Stockfish is on this machine (STOCKFISH, `stockfish` on the PATH,
 or a stockfish file next to the binary), the board can show its evaluation and best move, and rate
 every move of a game (Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Blunder).
-Stockfish is never bundled and never used by the bot.
+The bot never uses Stockfish.
 
 This file imports nothing from the engine on purpose, so the review tool builds on its own.
 """
@@ -201,7 +201,8 @@ def load(extra=()):
 
 def find_stockfish():
     beside = sorted(Path(sys.executable).parent.glob("stockfish*")) if getattr(sys, "frozen", False) else []
-    for p in (os.environ.get("STOCKFISH"), shutil.which("stockfish"), *beside,
+    bundled = ROOT / "stockfish" / ("stockfish.exe" if sys.platform == "win32" else "stockfish")  # the desktop app
+    for p in (os.environ.get("STOCKFISH"), bundled, shutil.which("stockfish"), *beside,
               ROOT / ".engines/stockfish/stockfish-linux-x86-64-universal"):
         if p and Path(p).is_file():
             return str(p)
@@ -278,6 +279,24 @@ def grade(loss, best, forced=False, brilliant=False, only=False):
     return next(name for floor, name in GRADES if loss >= floor)
 
 
+def judge(b, move, here, there):
+    """Label one move. `here` and `there` are Stockfish's two best lines before and after it
+    (`there` is unused when the move ends the game)."""
+    win = lambda info, board: win_pct(info["score"].pov(board.turn).score(mate_score=10_000))  # side to move
+    nxt = b.copy(stack=False)
+    nxt.push(move)
+    top = here[0]
+    before = win(top, b)
+    after = 100.0 if nxt.is_checkmate() else 50.0 if nxt.is_game_over() else 100 - win(there[0], nxt)
+    loss = max(0.0, before - after)
+    best_move = top["pv"][0] if top.get("pv") else move
+    only = len(here) > 1 and before - win(here[1], b) >= 20 and before < 90
+    label = grade(loss, move == best_move or loss < 0.5, b.legal_moves.count() == 1,
+                  sacrifice(b, move) and before < 90 and after >= 30, only)
+    return {"label": label, "loss": round(loss, 1), "best": b.san(best_move), "best_uci": best_move.uci(),
+            "accuracy": round(max(0.0, min(100.0, 103.1668 * math.exp(-0.04354 * loss) - 3.1669)), 1)}
+
+
 def rate(game, analyse):
     """Label every move of a game. `analyse(board)` returns Stockfish's two best lines for a position."""
     boards, board = [], chess.Board(game["start"])
@@ -286,22 +305,7 @@ def rate(game, analyse):
         board.push(chess.Move.from_uci(uci))
     boards.append(board)
     lines = [None if b.is_game_over() else analyse(b) for b in boards]
-
-    def win(info, b):  # for the side to move in b
-        return win_pct(info["score"].pov(b.turn).score(mate_score=10_000))
-
-    out = []
-    for i, uci in enumerate(game["moves"]):
-        b, nxt, move = boards[i], boards[i + 1], chess.Move.from_uci(uci)
-        top = lines[i][0]
-        before = win(top, b)
-        after = 100.0 if nxt.is_checkmate() else 50.0 if nxt.is_game_over() else 100 - win(lines[i + 1][0], nxt)
-        loss = max(0.0, before - after)
-        best_move = top["pv"][0] if top.get("pv") else move
-        only = len(lines[i]) > 1 and before - win(lines[i][1], b) >= 20 and before < 90
-        label = grade(loss, move == best_move or loss < 0.5, b.legal_moves.count() == 1,
-                      sacrifice(b, move) and before < 90 and after >= 30, only)
-        out.append({"label": label, "loss": round(loss, 1), "best": b.san(best_move)})
+    out = [judge(boards[i], chess.Move.from_uci(uci), lines[i], lines[i + 1]) for i, uci in enumerate(game["moves"])]
     summary = {}
     for side, idx in (("white", 0), ("black", 1)):
         mine = out[idx::2]

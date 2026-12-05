@@ -39,7 +39,7 @@ build-backend = "setuptools.build_meta"
 packages = ["alexandrite"]
 
 [tool.setuptools.package-data]
-alexandrite = ["habits.npz", "net.npz"]
+alexandrite = ["habits.npz", "net.npz", "web/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

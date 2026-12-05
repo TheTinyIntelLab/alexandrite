@@ -2,7 +2,8 @@
 alexandrite --elo 1600   the same, without asking (--me 1400 sets your own rating too)
 alexandrite --uci        run as a UCI engine. A chess program that starts alexandrite gets this anyway,
                          because it talks through a pipe instead of a terminal
-alexandrite --gui        the browser game without asking, for servers"""
+alexandrite --gui        the browser game without asking, for servers
+alexandrite --app        the desktop app: its own window, rating picked on its start screen"""
 import sys
 
 from .play import ELO_MAX, ELO_MIN
@@ -29,6 +30,10 @@ def ask(prompt, default, inp=input):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if "--app" in argv:
+        from .gui import app
+
+        return app()
     if "--uci" in argv or (not argv and not sys.stdin.isatty()):
         from .play import uci_loop
 
