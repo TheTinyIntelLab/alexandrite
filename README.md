@@ -64,7 +64,14 @@ Most of what we learned came from bugs, and several of them looked a lot like wa
 
 ## Install
 
-Install it from PyPI with Python 3.11 or newer, then run `alexandrite` to play in your browser:
+The easiest way is the desktop app. Download it for Windows, macOS or Linux from the [releases page](https://github.com/TheTinyIntelLab/alexandrite/releases) and open it. It needs nothing else installed, and it includes Stockfish so it can rate your moves.
+
+- `Alexandrite-<version>-<system>`: the app. You pick the bot's rating on its start screen, then play. Every move gets a rating from Brilliant to Blunder, a coach line shows the best move, and the game ends with a review: accuracy, a count of each rating, and an evaluation graph. The bot's mood is charted the whole time. It opens in its own window when Chrome or Edge is installed (Edge always is on Windows), and in your browser otherwise. Closing the window quits it.
+- `alexandrite-engine-<version>-<system>`: the bot as a UCI engine, for chess programs (see below).
+
+On Linux, make the file executable first (`chmod +x`). The builds aren't signed yet, so Windows may show a SmartScreen warning ("More info", then "Run anyway"), and on macOS you may need to right-click the app and choose Open the first time.
+
+You can also install it from PyPI with Python 3.11 or newer, then run `alexandrite` to play in your browser:
 
 ```bash
 pip install alexandrite
@@ -80,21 +87,19 @@ uv run pytest
 
 Stockfish is optional. It's expected at `.engines/stockfish/` (or set `STOCKFISH`), and the tests that need it skip if it's missing.
 
-Ready-made Linux executables are on the [releases page](https://github.com/TheTinyIntelLab/alexandrite/releases). To build one yourself (about 27 MB, no Python needed):
+To build the app and the engine for your own system into `dist/` (the app bundles the Stockfish you point it at):
 
 ```bash
-uv run --with pyinstaller pyinstaller --onefile --name alexandrite --distpath dist \
-  --workpath /tmp/pyi-work --specpath /tmp/pyi-work --paths . --exclude-module pytest \
-  --add-data "$PWD/alexandrite/habits.npz:alexandrite" launcher.py
+uv run --with pyinstaller python packaging/build.py --stockfish /path/to/stockfish
 ```
 
-`./alexandrite` opens the browser game and `./alexandrite --uci` runs it as a UCI engine.
+Pushing a `v*` tag builds all three systems on GitHub Actions and attaches them to the release.
 
 To rebuild the paper, run `tectonic paper/main.tex`.
 
 ## Use
 
-Run `alexandrite` (or the downloaded executable) in a terminal. It asks for the bot's rating and, if you like, yours, then opens the game in your browser at http://localhost:8765:
+Open the app, or run `alexandrite` in a terminal. It asks for the bot's rating and, if you like, yours, then opens the game in your browser at http://localhost:8765:
 
 ```text
 $ alexandrite
@@ -111,7 +116,7 @@ Put your own rating in "Your Elo" so the bot knows who it's facing. The page cha
 
 Alexandrite is a UCI engine, so it works in any chess program that takes one: Cute Chess, Arena, Banksia, En Croissant, Scid vs. PC, lichess-bot and others. You don't need any flags. When a chess program starts it, it notices there's no terminal and speaks UCI on its own.
 
-1. Add a new engine in the program and pick the file: the downloaded `alexandrite` executable, or the `alexandrite` command from `pip install alexandrite`. On Windows that's `alexandrite.exe` in Python's `Scripts` folder.
+1. Add a new engine in the program and pick the file: the downloaded `alexandrite-engine` file, or the `alexandrite` command from `pip install alexandrite`. On Windows that's `alexandrite.exe` in Python's `Scripts` folder.
 2. Choose UCI as the protocol if asked.
 3. Set its strength in the engine's options with `UCI_Elo` (100 to 3000). `UCI_LimitStrength` is accepted and always on, since the bot always plays at its rating.
 4. Optionally, set `UCI_Opponent` so the bot knows who it's facing. Programs that support it fill it in for you (for example `none 1500 human you`), and it sets the bot's starting mood.

@@ -18,6 +18,10 @@ The first public release.
 - Risk now pushes toward threats and tactics and away from trades.
 - Mood swings are counted in winning chances, so a lost bot doesn't cheer every time the opponent fails to finish it off.
 
+### Desktop app
+- A desktop app for Windows, macOS and Linux with Stockfish built in. A start screen picks the bot's rating, your color and whether Stockfish plays for you. You can move by dragging or clicking. Every move gets a rating from Brilliant to Blunder, a coach line names the best move with an arrow on the board, and there's an evaluation bar. The game ends with a review: accuracy for both sides, a count of each rating, and an evaluation graph you can click.
+- A separate `alexandrite-engine` build for chess programs.
+
 ### Tools
 - The browser game charts the mood after every move, can let Stockfish play your side, and gives each visitor their own game. `ALEXANDRITE_HOST` and `PORT` set where it listens.
 - `alexandrite-review` reviews a finished game with Stockfish's move ratings next to the bot's mood.
