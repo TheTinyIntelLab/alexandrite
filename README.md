@@ -66,7 +66,7 @@ Most of what we learned came from bugs, and several of them looked a lot like wa
 
 The easiest way is the desktop app. Download it for Windows, macOS or Linux from the [releases page](https://github.com/TheTinyIntelLab/alexandrite/releases) and open it. It needs nothing else installed, and it includes Stockfish so it can rate your moves.
 
-- `Alexandrite-<version>-<system>`: the app. You pick the bot's rating on its start screen, then play. Every move gets a rating from Brilliant to Blunder, a coach line shows the best move, and the game ends with a review: accuracy, a count of each rating, and an evaluation graph. The bot's mood is charted the whole time. It opens in its own window when Chrome or Edge is installed (Edge always is on Windows), and in your browser otherwise. Closing the window quits it.
+- `Alexandrite-<version>-<system>`: the app. You pick the bot's rating on its start screen, then play. Every move gets a rating from Brilliant to Blunder, a coach line shows the best move, and the game ends with a review: accuracy, a count of each rating, and an evaluation graph. Hold the right mouse button and drag to draw your own arrows; they stay with that position. The bot's mood is charted the whole time. It opens in its own window when Chrome or Edge is installed (Edge always is on Windows), and in your browser otherwise. Closing the window quits it.
 - `alexandrite-engine-<version>-<system>`: the bot as a UCI engine, for chess programs (see below).
 
 On Linux, make the file executable first (`chmod +x`). The builds aren't signed yet, so Windows may show a SmartScreen warning ("More info", then "Run anyway"), and on macOS you may need to right-click the app and choose Open the first time.

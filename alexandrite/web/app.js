@@ -10,6 +10,8 @@ let S = null;          // the last state from the server
 let PIECES = {};       // piece symbol -> image URL
 let view = null;       // the ply shown while looking back, null for the live position
 let sel = null, drag = null, busy = false, watching = false, run = 0, flipped = false, hover = null;
+let pen = null;             // a right-drag arrow being drawn: {from, to}
+const drawn = new Map();    // your arrows, per position, so stepping back to a move shows the ones you drew there
 let prefs = {};
 try { prefs = JSON.parse(localStorage.getItem("alexandrite") || "{}"); } catch {}
 const save = () => { try { localStorage.setItem("alexandrite", JSON.stringify(prefs)); } catch {} };
@@ -119,7 +121,7 @@ function drawBoard() {
     if (last && last.rating && rated() && last.uci.slice(2, 4) === sq) d.insertAdjacentHTML("beforeend", badge(last.rating.label));
     board.append(d);
   }
-  arrow(last);
+  arrows();
 }
 
 function xy(sq) {
@@ -127,16 +129,22 @@ function xy(sq) {
   return [(w ? f : 7 - f) + 0.5, (w ? 8 - r : r - 1) + 0.5];
 }
 
-function arrow(m) {
-  const svg = $("arrows");
-  svg.innerHTML = "";
-  if (!m || !m.rating || !rated() || m.rating.best_uci === m.uci || (view === null && m.by !== "you")) return;
-  if (["Best", "Brilliant", "Great", "Forced"].includes(m.rating.label)) return;
-  const [x1, y1] = xy(m.rating.best_uci.slice(0, 2)), [x2, y2] = xy(m.rating.best_uci.slice(2, 4));
-  const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
-  const ex = x2 - ux * 0.38, ey = y2 - uy * 0.38, c = "rgba(76,175,80,.85)";
-  svg.innerHTML = `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${c}" stroke-width=".17" stroke-linecap="round"/>
-    <polygon points="${x2},${y2} ${ex - uy * 0.3},${ey + ux * 0.3} ${ex + uy * 0.3},${ey - ux * 0.3}" fill="${c}"/>`;
+const spot = () => fenAt(ply()).split(" ").slice(0, 2).join(" ");  // the position, ignoring move counters
+
+function arrows() {
+  const list = [], m = S.moves[ply() - 1];
+  // Stockfish's best move, after a move of yours that wasn't it
+  if (m && m.rating && rated() && m.rating.best_uci !== m.uci && !(view === null && m.by !== "you") &&
+      !["Best", "Brilliant", "Great", "Forced"].includes(m.rating.label)) list.push([m.rating.best_uci, "rgba(76,175,80,.85)"]);
+  for (const a of drawn.get(spot()) || []) list.push([a, "rgba(255,170,0,.85)"]);
+  if (pen && pen.to !== pen.from) list.push([pen.from + pen.to, "rgba(255,170,0,.55)"]);
+  $("arrows").innerHTML = list.map(([uci, c]) => {
+    const [x1, y1] = xy(uci.slice(0, 2)), [x2, y2] = xy(uci.slice(2, 4));
+    const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+    const ex = x2 - ux * 0.38, ey = y2 - uy * 0.38;
+    return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${c}" stroke-width=".17" stroke-linecap="round"/>
+      <polygon points="${x2},${y2} ${ex - uy * 0.3},${ey + ux * 0.3} ${ex + uy * 0.3},${ey - ux * 0.3}" fill="${c}"/>`;
+  }).join("");
 }
 
 function players() {
@@ -322,8 +330,14 @@ function goTo(k) {
 }
 
 const board = $("board");
+board.addEventListener("contextmenu", e => e.preventDefault());
 board.addEventListener("pointerdown", e => {
   const el = e.target.closest(".sq");
+  if (e.button === 2) {  // right button: start drawing an arrow, on any turn and while looking back
+    if (el) { pen = {from: el.dataset.sq, to: el.dataset.sq}; board.setPointerCapture(e.pointerId); }
+    return;
+  }
+  if (drawn.delete(spot())) arrows();  // a left click clears your arrows
   $("promo").hidden = true;
   if (!el || !canMove()) return;
   const sq = el.dataset.sq;
@@ -347,13 +361,24 @@ function moveGhost(e) {
   drag.ghost.style.left = e.clientX - drag.size / 2 + "px";
   drag.ghost.style.top = e.clientY - drag.size / 2 + "px";
 }
-board.addEventListener("pointermove", moveGhost);
+const squareAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest(".sq")?.dataset.sq;
+board.addEventListener("pointermove", e => {
+  moveGhost(e);
+  const to = pen && squareAt(e);
+  if (to && to !== pen.to) { pen.to = to; arrows(); }
+});
 board.addEventListener("pointerup", e => {
+  if (pen && e.button === 2) {  // drawing the same arrow again takes it away
+    const a = pen.from + pen.to, list = drawn.get(spot()) || [];
+    if (pen.to !== pen.from) drawn.set(spot(), list.includes(a) ? list.filter(x => x !== a) : [...list, a]);
+    pen = null;
+    return arrows();
+  }
   if (!drag) return;
   const {ghost, from} = drag;
   drag = null;
   ghost.remove();
-  const to = document.elementFromPoint(e.clientX, e.clientY)?.closest(".sq")?.dataset.sq;
+  const to = squareAt(e);
   if (to && to !== from && S.legal.some(m => m.startsWith(from + to))) tryMove(from, to);
   else drawBoard();  // dropped back: the piece stays selected for click-to-move
 });
@@ -444,6 +469,7 @@ $("setupform").onsubmit = async e => {
     sel = null;
     flipped = false;
     S = null;
+    drawn.clear();
     show(s);
     if (watching) watch(run);
     else if (S.bot_turn) botTurn();

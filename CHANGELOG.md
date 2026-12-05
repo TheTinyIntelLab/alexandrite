@@ -22,7 +22,7 @@ The first public release.
 - Mood swings are counted in winning chances, so a lost bot doesn't cheer every time the opponent fails to finish it off.
 
 ### Desktop app
-- A desktop app for Windows, macOS and Linux with Stockfish built in. A start screen picks the bot's rating, your color and whether Stockfish plays for you. You can move by dragging or clicking. Every move gets a rating from Brilliant to Blunder, a coach line names the best move with an arrow on the board, and there's an evaluation bar. The game ends with a review: accuracy for both sides, a count of each rating, and an evaluation graph you can click.
+- A desktop app for Windows, macOS and Linux with Stockfish built in. A start screen picks the bot's rating, your color and whether Stockfish plays for you. You can move by dragging or clicking. Every move gets a rating from Brilliant to Blunder, a coach line names the best move with an arrow on the board, and there's an evaluation bar. Right-drag draws your own arrows, kept per position. The game ends with a review: accuracy for both sides, a count of each rating, and an evaluation graph you can click.
 - A separate `alexandrite-engine` build for chess programs.
 
 ### Tools
