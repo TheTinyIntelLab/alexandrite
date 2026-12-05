@@ -1,0 +1,47 @@
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            stockfish: stockfish-ubuntu-x86-64-avx2.tar
+          - os: windows-latest
+            stockfish: stockfish-windows-x86-64-avx2.zip
+          - os: macos-latest
+            stockfish: stockfish-macos-m1-apple-silicon.tar
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Download Stockfish
+        run: |
+          curl -sSfL -o "${{ matrix.stockfish }}" "https://github.com/official-stockfish/Stockfish/releases/latest/download/${{ matrix.stockfish }}"
+          mkdir sf
+          case "${{ matrix.stockfish }}" in *.zip) unzip -q "${{ matrix.stockfish }}" -d sf ;; *) tar -xf "${{ matrix.stockfish }}" -C sf ;; esac
+          echo "STOCKFISH=$(find sf -maxdepth 2 -type f -name 'stockfish-*' | head -1)" >> "$GITHUB_ENV"
+      - name: Build
+        run: uv run --python 3.13 --with pyinstaller python packaging/build.py --stockfish "$STOCKFISH"
+      - name: Smoke-test the engine
+        run: printf 'uci\nisready\nposition startpos moves e2e4\ngo\nquit\n' | dist/alexandrite-engine-* | grep bestmove
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alexandrite-${{ matrix.os }}
+          path: dist/*
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
