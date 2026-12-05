@@ -11,7 +11,7 @@ W = [1.0] * len(NAMES)
 def test_big_swing_moves_the_state_far_more_than_a_small_one():
     small, big = State(), State()
     small.observe(0.2, 0, 1200)
-    big.observe(9, 0, 1200)
+    big.observe(9, 4.5, 1200)
     assert 0 < small.confidence < 0.1 < 0.4 < big.confidence
 
 
@@ -158,3 +158,10 @@ def test_risk_goes_for_threats_and_keeps_pieces_on():
     names = list(NAMES)
     _, w = bend(profile(1200), [0.0] * len(names), State(risk=0.9), 1200, NAMES)
     assert w[names.index("threat")] > 0 and w[names.index("tactic")] > 0 and w[names.index("simplify")] < 0
+
+
+def test_a_lost_bot_barely_cheers_when_the_opponent_fails_to_finish_it():
+    even, lost = State(), State()
+    even.observe(2, 1, 1200)    # -1 -> +1: the game turned
+    lost.observe(2, -8, 1200)   # -10 -> -8: still lost
+    assert 0 < 4 * lost.confidence < even.confidence

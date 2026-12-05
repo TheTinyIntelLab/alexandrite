@@ -29,6 +29,14 @@ def reactivity(elo):
     return 1.0 - 0.9 * (elo - 1600) / 1400
 
 
+K = 0.368208  # the Lichess win% curve, per pawn
+
+
+def _chance(pawns):
+    """The bot's own eval as an expected score from -1 to 1."""
+    return 2 / (1 + math.exp(-K * pawns)) - 1
+
+
 def _squash(swing):
     """Pawn swing to -1..1: a 0.2 pawn nudge barely registers, a hung queen saturates."""
     return math.tanh(max(-15, min(15, swing)) / 3)
@@ -78,6 +86,9 @@ class State:
 
     def observe(self, swing, eval_now, elo):
         """swing: how much better (+) or worse (-) the position looks than it did right after the bot's last move, in pawns."""
+        # Counted in winning chances, scaled to pawns near equality: a pawn matters at 0 but not at -9,
+        # so a lost bot doesn't take every reply that fails to finish it off as good news.
+        swing = (_chance(eval_now) - _chance(eval_now - swing)) / (K / 2)
         r, g = reactivity(elo), _squash(swing)
         c_prev = self.confidence
         # Wins lift confidence by less than losses crush it, and both scale with the room left,
