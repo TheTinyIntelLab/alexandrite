@@ -1,25 +1,45 @@
 [project]
 name = "alexandrite"
-version = "0.1.0"
-description = "A human-like chess engine that decides with vectors."
+version = "0.2.0"
+description = "A human-like chess engine that plays from a mood: a shallow search, human habits of attention and four emotion numbers."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Animesh Singh" }]
+keywords = ["chess", "chess-engine", "human-like", "emotion", "uci"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Games/Entertainment :: Board Games",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 requires-python = ">=3.11"
 dependencies = [
     "chess>=1.10",
     "numpy>=2.4.6",
 ]
 
+[project.urls]
+Homepage = "https://github.com/TheTinyIntelLab/alexandrite"
+Paper = "https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf"
+
+[project.scripts]
+alexandrite = "alexandrite.gui:main"
+alexandrite-uci = "alexandrite.play:uci_loop"
+alexandrite-review = "alexandrite.review:main"
+
 [dependency-groups]
 dev = ["pytest>=8"]
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["alexandrite"]
 
 [tool.setuptools.package-data]
-alexandrite = ["habits.npz"]
+alexandrite = ["habits.npz", "net.npz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
