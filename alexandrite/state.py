@@ -12,6 +12,10 @@ from dataclasses import dataclass, field, replace
 NEUTRAL = {"confidence": 0.0, "nervousness": 0.2, "risk": 0.3, "respect": 0.5}
 LOW = {"confidence": -1.0, "nervousness": 0.0, "risk": 0.0, "respect": 0.0}
 DECAY = 0.15  # share of the gap to neutral closed after every observed move
+# Pawns a judged move must give away before it costs the opponent respect. A shallow search calls
+# about 40% of sound moves mistakes at the 0.3 pawn line, so respect drained even against flawless
+# play. At 1.5 it is about 15% at 1200 and 9% at 1600, and it still catches about half of real blunders.
+SURE = 1.5
 LEAN_DOWN, LEAN_UP = 0.6, 0.3  # how far a lost or won position moves confidence's resting point
 
 
@@ -54,9 +58,12 @@ class State:
 
     def judge(self, error, elo):
         """error: pawns the opponent gave away with its last move, as the bot judged it.
-        Accurate moves earn respect slowly, blunders lose it fast."""
+        Accurate moves earn respect slowly, clear blunders lose it fast, and unclear ones do neither."""
         r = reactivity(elo)
-        self.respect += (0.05 if error < 0.3 else -0.3 * math.tanh(error / 3)) * r
+        if error < 0.3:
+            self.respect += 0.05 * r
+        elif error >= SURE:
+            self.respect -= 0.3 * math.tanh((error - 1) / 3) * r
         self.respect = max(0.0, min(1.0, self.respect))
 
     def regret(self, loss, elo):

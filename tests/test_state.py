@@ -130,3 +130,18 @@ def test_a_lost_position_keeps_confidence_down_until_it_recovers():
     for _ in range(30):
         s.observe(0, 0, 1200)  # it fought back to equal
     assert abs(s.confidence) < 0.02
+
+
+def test_respect_ignores_unclear_mistakes_but_not_clear_ones():
+    unclear, clear = State(), State()
+    unclear.judge(1.0, 1200)  # a shallow search calls many sound moves this bad
+    clear.judge(3.0, 1200)  # a piece
+    assert unclear.respect == NEUTRAL["respect"] and clear.respect < NEUTRAL["respect"] - 0.1
+
+
+def test_respect_holds_up_against_accurate_play():
+    s = State()
+    for e in [0.0, 0.1, 0.8, 1.2, 0.0, 0.5] * 5:  # sound moves, some of them misjudged as small slips
+        s.judge(e, 1200)
+        s.observe(0, 0, 1200)
+    assert s.respect >= NEUTRAL["respect"] - 0.01
