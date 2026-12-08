@@ -16,7 +16,7 @@ DECAY = 0.15  # share of the gap to neutral closed after every observed move
 # about 40% of sound moves mistakes at the 0.3 pawn line, so respect drained even against flawless
 # play. At 1.5 it is about 15% at 1200 and 9% at 1600, and it still catches about half of real blunders.
 SURE = 1.5
-RISK_THREAT, RISK_TRADES = 0.5, 0.5  # how hard risk pushes toward threats and away from trades
+RISK_THREAT, RISK_TRADES = 0.25, 0.5  # how hard risk pushes toward threats and away from trades
 LEAN_DOWN, LEAN_UP = 0.6, 0.3  # how far a lost or won position moves confidence's resting point
 
 
@@ -98,7 +98,7 @@ class State:
         self.nervousness += (0.6 * -g if g < 0 else -0.15 * g) * r
         self.respect += 0.1 * max(0.0, -g) * r  # they hurt me -> a little more respect
         # U-shape: desperate when clearly behind, a little bold when clearly ahead
-        self.risk += (0.15 if eval_now < -3 else 0.05 if eval_now > 6 else 0.0) * r
+        self.risk += (0.15 if eval_now < -1.5 else 0.05 if eval_now > 6 else 0.0) * r
         # resting point for confidence: the baseline, pulled down when the bot thinks it is losing and
         # a little up when it thinks it is winning. The bot's own eval, so it can still misjudge.
         lean = (LEAN_DOWN if eval_now < 0 else LEAN_UP) * r * math.tanh(eval_now / 4)

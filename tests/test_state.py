@@ -191,3 +191,9 @@ def test_moderate_nerves_and_carelessness_now_cost_depth():
     sloppy, _ = bend(base, W, State(respect=0.2), 1600, NAMES)
     calm, _ = bend(base, W, State(), 1600, NAMES)
     assert base.horizon - 1 < nervy.horizon < base.horizon and sloppy.horizon < base.horizon == calm.horizon
+
+
+def test_risk_wakes_up_a_piece_down_not_only_a_rook_down():
+    s = State()
+    s.observe(0, -2, 1200)
+    assert s.risk > NEUTRAL["risk"]
