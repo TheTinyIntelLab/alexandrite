@@ -124,7 +124,9 @@ def bend(prof, weights, state, elo, names):
     awe = max(0.0, state.respect - NEUTRAL["respect"])  # facing someone who looks stronger
     prof = replace(
         prof,
-        horizon=max(1, prof.horizon - round(1.2 * r * nerv) - round(0.6 * r * careless)),
+        # fractional: the bot rolls it to whole plies, so moderate nerves cost a ply some of the time
+        # instead of never (round() needed nervousness above 0.62 for a single ply)
+        horizon=max(1.0, prof.horizon - r * (1.2 * nerv + 0.8 * careless)),
         candidates=max(4, round(prof.candidates * (1 - 0.5 * r * nerv))),
         # confidence is left out on purpose: skipping the reply check made a winning bot grab defended pieces
         safety_check=max(0.0, prof.safety_check - r * (0.2 * nerv + 0.1 * careless)),

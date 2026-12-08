@@ -8,6 +8,7 @@ and with its own band's noise, and the state moves with what it sees.
 """
 import math
 import random
+from dataclasses import replace
 
 from . import engine, habits
 from .features import NAMES, all_features
@@ -84,6 +85,9 @@ class Bot:
         weights = [WEIGHTS[n] for n in NAMES]
         if self.emotions:
             prof, weights = bend(prof, weights, self.state, self.elo, NAMES)
+            # a horizon of 4.3 looks 5 deep 30% of the time; rolled in every mood, so a mood never
+            # shifts the dice the rest of the move uses
+            prof = replace(prof, horizon=int(prof.horizon) + (rng.random() < prof.horizon % 1))
         careful = rng.random() < prof.safety_check  # otherwise it skips "what can they do back?"
         feats = all_features(board, sees=lambda t: noticed(rng, prof, t))
         prior = None

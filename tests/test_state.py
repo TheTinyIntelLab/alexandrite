@@ -183,3 +183,11 @@ def test_respect_for_a_stronger_player_plays_tighter():
     base = profile(1200)
     p, _ = bend(base, W, State(respect=1.0), 1200, NAMES)
     assert p.temperature < base.temperature and p.horizon == base.horizon
+
+
+def test_moderate_nerves_and_carelessness_now_cost_depth():
+    base = profile(1600)
+    nervy, _ = bend(base, W, State(nervousness=0.5), 1600, NAMES)
+    sloppy, _ = bend(base, W, State(respect=0.2), 1600, NAMES)
+    calm, _ = bend(base, W, State(), 1600, NAMES)
+    assert base.horizon - 1 < nervy.horizon < base.horizon and sloppy.horizon < base.horizon == calm.horizon

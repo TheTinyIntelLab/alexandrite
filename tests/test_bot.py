@@ -89,3 +89,14 @@ def test_the_reply_the_bot_expected_does_not_move_its_outlook():
         replies = engine.scores(b, list(b.legal_moves), bot.judge_plies + 1)
         b.push(max(replies, key=replies.get))  # the reply the bot itself thinks is best
         assert abs(bot.look(b) - bot.after) < 0.05, band
+
+
+def test_fractional_horizon_is_rolled_with_the_bots_own_dice():
+    import random
+    from alexandrite.state import State, bend
+    from alexandrite.features import NAMES
+    prof, _ = bend(profile(1600), [0.0] * len(NAMES), State(nervousness=0.5), 1600, NAMES)
+    rolls = [int(prof.horizon) + (r.random() < prof.horizon % 1) for r in map(random.Random, range(200))]
+    assert set(rolls) == {4, 5} and 0.2 < rolls.count(4) / 200 < 0.5  # 1.2 * 0.3 = 0.36 plies lost on average
+    b = chess.Board()
+    assert Bot(1600, seed=5).choose(b.copy()) == Bot(1600, seed=5).choose(b.copy())  # same seed, same game
