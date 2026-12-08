@@ -7,6 +7,7 @@ The page lives in web/. Stockfish, when it's on this machine or bundled with the
 move and shows an evaluation. The bot never sees any of it.
 """
 import copy
+import io
 import json
 import os
 import random
@@ -19,6 +20,7 @@ import tempfile
 import threading
 import time
 from collections import OrderedDict
+from datetime import date
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,6 +28,7 @@ from urllib.parse import urlparse
 
 import chess
 import chess.engine
+import chess.pgn
 import chess.svg
 
 from .bot import Bot
@@ -35,7 +38,8 @@ WEB = Path(__file__).with_name("web")
 SF_MIN, SF_MAX = 1320, 3190  # Stockfish's UCI_Elo range
 GAMES = OrderedDict()  # one game per visitor, found by a cookie; the oldest is dropped past MAX_GAMES
 MAX_GAMES = 200
-MAX_BODY = 10_000  # bytes; every real request is far smaller
+MAX_BODY = 10_000  # bytes; every real request is far smaller, except a PGN to load:
+MAX_PGN, MAX_PLIES = 100_000, 600  # bytes (annotated games are long), and moves, because each one gets rated
 START = {"elo": 1200, "me": None}  # what a new visitor's game starts with; main() sets it
 LOCK = threading.Lock()  # one move at a time: the bot's search and the shared Stockfish aren't built for two
 ENGINES, CACHE = {}, {}  # Stockfish processes by job ("rate", "play"), and its analyses by FEN
@@ -112,6 +116,7 @@ class Game:
         # the bot sizes up Stockfish as it would a person of that rating
         self.bot = Bot(elo, opponent_elo=(sf_elo or SF_MAX) if opponent == "stockfish" else me)
         self.ratings, self.resigned = [], False
+        self.date = date.today()
         self.saved = []  # (board, bot, ratings) at each position where it was your move; the mood rewinds too
         if self.board.turn == self.you:
             self.saved.append(self._snap())
@@ -177,13 +182,24 @@ class Game:
             b.push(m)
         return [{"label": labels[ply], **mood} for ply, mood in self.bot.trace if ply < len(labels)]
 
+    def result(self):
+        """The score and why the game ended, or (None, None) while it's on."""
+        if self.resigned:
+            return ("0-1" if self.you == chess.WHITE else "1-0"), "resignation"
+        over = self.board.outcome(claim_draw=True)
+        return (over.result(), REASONS.get(over.termination.name)) if over else (None, None)
+
+    def pgn(self):
+        record = chess.pgn.Game.from_board(self.board)
+        names = ["Stockfish" if self.opponent == "stockfish" else "You", f"Alexandrite {self.elo}"]
+        white, black = names if self.you == chess.WHITE else names[::-1]
+        record.headers.update(Event="Alexandrite game", Site="Alexandrite", Date=self.date.strftime("%Y.%m.%d"),
+                              Round="-", White=white, Black=black, Result=self.result()[0] or "*")
+        return f"{record}\n"
+
     def state(self):
         b, side = self.board, lambda c: "white" if c else "black"
-        over = b.outcome(claim_draw=True)
-        if self.resigned:
-            result, reason = ("0-1" if self.you == chess.WHITE else "1-0"), "resignation"
-        else:
-            result, reason = (over.result(), REASONS.get(over.termination.name)) if over else (None, None)
+        result, reason = self.result()
         moves, walk = [], self.root.copy()
         for m, r in zip(b.move_stack, self.ratings):
             by = "you" if walk.turn == self.you else "bot"
@@ -202,7 +218,7 @@ class Game:
         return {
             "status": "setup" if not self.started else "over" if self.over() else "playing",
             "result": result if self.started else None, "reason": reason if self.started else None,
-            "fen": b.fen(), "turn": side(b.turn), "you": side(self.you), "opponent": self.opponent,
+            "fen": b.fen(), "start_fen": self.root.fen(), "turn": side(b.turn), "you": side(self.you), "opponent": self.opponent,
             "elo": self.elo, "me": self.me, "sf_elo": self.sf_elo,
             "your_turn": playing and yours, "bot_turn": playing and not yours,
             "legal": [m.uci() for m in b.legal_moves] if playing and yours and self.opponent == "you" else [],
@@ -230,13 +246,39 @@ def _elo(v, lo=100, hi=3000):
     return v
 
 
-def new_game(body):
+def new_game(body, fen=None):
     opponent = body.get("opponent", "you")
     if opponent not in ("you", "stockfish"):
         raise ValueError("opponent must be you or stockfish")
     me, sf_elo = body.get("me"), body.get("sf_elo")
     return Game(_elo(body.get("elo", 1200)), _elo(me) if me not in (None, "") else None, str(body.get("color", "white")),
-                opponent, _elo(sf_elo, SF_MIN, SF_MAX) if sf_elo not in (None, "") else None)
+                opponent, _elo(sf_elo, SF_MIN, SF_MAX) if sf_elo not in (None, "") else None, fen)
+
+
+def import_game(body):
+    """A new game that picks up where a PGN's main line ends, with the setup screen's side and ratings."""
+    text = body.get("pgn")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("paste or choose a PGN first")
+    record = chess.pgn.read_game(io.StringIO(text.lstrip("\ufeff \r\n")))
+    if record is None or record.errors:
+        why = str(record.errors[0]).split(" in ")[0] if record else "no game in it"
+        raise ValueError(f"can't read that PGN: {why}")
+    board, moves = record.board(), list(record.mainline_moves())
+    if type(board) is not chess.Board or board.chess960:
+        raise ValueError("only standard chess games can be loaded")
+    if not board.is_valid():  # Stockfish can crash on these
+        raise ValueError("that PGN starts from an impossible position")
+    if not moves and "FEN" not in record.headers:
+        raise ValueError("no moves found in that PGN")
+    if len(moves) > MAX_PLIES:
+        raise ValueError(f"that game is too long, the limit is {MAX_PLIES // 2} moves")
+    game = new_game(body, board.fen())
+    for move in moves:
+        if move not in game.board.legal_moves:  # a null move ("--") parses but isn't one
+            raise ValueError("that PGN has a move that isn't legal")
+        game._push(move)
+    return game
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -283,12 +325,18 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/state":
             with LOCK:
                 return self.send(json.dumps(GAMES[self.game()].state()))
+        elif path == "/api/pgn":
+            with LOCK:
+                game = GAMES[self.game()]
+                if not game.started:
+                    return self.send(json.dumps({"error": "there's no game to save yet"}), code=400)
+                return self.send(game.pgn(), "application/x-chess-pgn; charset=utf-8")
         self.send("not found", "text/plain", 404)
 
     def do_POST(self):
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if not 0 <= size <= MAX_BODY:
+            if not 0 <= size <= (MAX_PGN if self.path == "/api/import" else MAX_BODY):
                 return self.send(json.dumps({"error": "request too large"}), code=413)
             body = json.loads(self.rfile.read(size) or "{}")
             if not isinstance(body, dict):
@@ -301,6 +349,8 @@ class Handler(BaseHTTPRequestHandler):
                 game = GAMES[sid]
                 if self.path == "/api/new":
                     game = GAMES[sid] = new_game(body)
+                elif self.path == "/api/import":
+                    game = GAMES[sid] = import_game(body)
                 elif self.path == "/api/move":
                     game.move(str(body["uci"]))
                 elif self.path == "/api/bot":

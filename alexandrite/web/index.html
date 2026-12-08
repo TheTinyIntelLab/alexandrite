@@ -45,6 +45,7 @@
       <button id="flip">Flip board</button>
       <button id="evaltoggle">Eval bar</button>
       <button id="reviewbtn" hidden>Game review</button>
+      <button id="savepgn" title="Download this game as a PGN file">Save PGN</button>
     </div>
     <h2>The bot's mood</h2>
     <div class="mood" id="mood"></div>
@@ -78,6 +79,13 @@
       <input type="number" id="sfelo" min="1320" max="3190" step="100" placeholder="Full strength">
     </label>
     <label class="check"><input type="checkbox" id="live" checked> Rate my moves as I play</label>
+    <details class="import" id="importbox">
+      <summary>Load a saved game (PGN)</summary>
+      <textarea id="pgn" rows="5" placeholder="Paste a PGN here" aria-label="PGN text"></textarea>
+      <input type="file" id="pgnfile" accept=".pgn,text/plain" aria-label="Choose a PGN file">
+      <p class="note">Play carries on from the last move, with your side and the ratings picked above.</p>
+      <button type="button" id="import">Load game</button>
+    </details>
     <div class="cardfoot">
       <button type="button" id="cancel">Cancel</button>
       <button type="submit" class="primary big">Play</button>

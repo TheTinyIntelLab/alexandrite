@@ -1,3 +1,5 @@
+import http.client
+import io
 import json
 import subprocess
 import sys
@@ -8,6 +10,7 @@ from http.cookiejar import CookieJar
 from http.server import ThreadingHTTPServer
 
 import chess
+import chess.pgn
 import pytest
 
 from alexandrite import gui
@@ -180,3 +183,67 @@ def test_the_app_deletes_its_browser_profile_once_the_window_closes(monkeypatch,
     monkeypatch.setattr(gui, "window", lambda url: (subprocess.Popen([sys.executable, "-c", ""]), str(profile)))
     gui.app()  # returns because the "window" exits at once
     assert not profile.exists()
+
+
+def download(url):
+    """A visitor who can also fetch their game as PGN text."""
+    jar = CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+
+    def ask(path, body=None):
+        with opener.open(urllib.request.Request(url + path, json.dumps(body).encode() if body is not None else None)) as r:
+            return r.read().decode()
+
+    return ask
+
+
+def test_export_gives_the_game_as_pgn(server):
+    ask = download(server)
+    with pytest.raises(urllib.error.HTTPError, match="400"):
+        ask("/api/pgn")  # nothing started yet
+    ask("/api/new", {"elo": 400, "color": "black"})
+    ask("/api/bot", {})
+    ask("/api/move", {"uci": json.loads(ask("/api/state"))["legal"][0]})
+    ask("/api/resign", {})
+    record = chess.pgn.read_game(io.StringIO(ask("/api/pgn")))
+    assert not record.errors and len(list(record.mainline_moves())) == 2
+    h = record.headers
+    assert (h["White"], h["Black"], h["Result"]) == ("Alexandrite 400", "You", "1-0")
+    assert h["Event"] and h["Date"].count(".") == 2
+
+
+def test_import_continues_from_the_end_of_the_main_line(server):
+    play = visitor(server)
+    s = play("/api/import", {"pgn": "1. e4 e5 (1... c5 2. Nc3) 2. Nf3 {main} 1-0", "elo": 400, "color": "white"})
+    assert [m["san"] for m in s["moves"]] == ["e4", "e5", "Nf3"] and [m["by"] for m in s["moves"]] == ["you", "bot", "you"]
+    assert (s["status"], s["you"], s["bot_turn"], s["can_takeback"]) == ("playing", "white", True, True)
+    assert len(play("/api/bot", {})["moves"]) == 4
+    assert [m["san"] for m in play("/api/takeback", {})["moves"]] == ["e4", "e5"]
+    fen = "4k3/4p3/8/8/8/8/4P3/4K3 b - - 0 30"
+    s = play("/api/import", {"pgn": f'[SetUp "1"]\n[FEN "{fen}"]\n\n30... e5 *', "color": "black"})
+    assert s["start_fen"] == fen and s["bot_turn"] and [m["san"] for m in s["moves"]] == ["e5"]
+    ask = download(server)
+    ask("/api/import", {"pgn": "1. f3 e5 2. g4 Qh4#"})
+    assert json.loads(ask("/api/state"))["reason"] == "checkmate"
+    assert "Qh4# 0-1" in ask("/api/pgn")
+
+
+def test_bad_pgn_is_refused_and_the_game_kept(server):
+    play = visitor(server)
+    play("/api/new", {"elo": 400})
+    play("/api/move", {"uci": "d2d4"})
+    bad = [None, 5, "", "   ", "hello world", "1. e4 e5 2. Ke3", "1. e4 -- 2. d4", '[FEN "nonsense"]\n\n1. e4',
+           '[Variant "Atomic"]\n\n1. e4', '[FEN "8/8/8/8/8/8/8/8 w - - 0 1"]\n\n*', "Nf3 Nf6 Ng1 Ng8 " * 151]
+    for pgn in bad:
+        with pytest.raises(urllib.error.HTTPError) as e:
+            play("/api/import", {"pgn": pgn})
+        assert e.value.code == 400 and json.loads(e.value.read())["error"], pgn
+    with pytest.raises(urllib.error.HTTPError, match="400"):
+        play("/api/import", {"pgn": "1. e4", "elo": 99999})
+    assert [m["san"] for m in play("/api/state")["moves"]] == ["d4"]
+    c = http.client.HTTPConnection(server.removeprefix("http://"))  # only announce the size: the server won't read it
+    c.putrequest("POST", "/api/import")
+    c.putheader("Content-Length", str(gui.MAX_PGN + 1))
+    c.endheaders()
+    assert c.getresponse().status == 413
+    c.close()

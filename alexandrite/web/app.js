@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const FILES = "abcdefgh", START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const FILES = "abcdefgh";
 const SYMBOL = {Brilliant: "!!", Great: "!", Best: "★", Excellent: "✓", Good: "✓", Inaccuracy: "?!", Mistake: "?", Blunder: "??", Forced: "□"};
 const PRESETS = [["Beginner", 400], ["Casual", 800], ["Club", 1200], ["Strong", 1600], ["Expert", 2000], ["Master", 2400]];
 const MOOD = {confidence: [-1, 1], nervousness: [0, 1], risk: [0, 1], respect: [0, 1]};
@@ -37,7 +37,7 @@ function toast(msg) {
 const rated = () => S.stockfish && (prefs.live !== false || S.status === "over");
 const white = () => (S.you === "white") !== flipped;   // White at the bottom
 const ply = () => view === null ? S.moves.length : view;
-const fenAt = k => k === 0 ? START : S.moves[k - 1].fen;
+const fenAt = k => k === 0 ? S.start_fen : S.moves[k - 1].fen;
 const badge = label => `<span class="badge" style="background:var(--${label})" title="${label}">${SYMBOL[label]}</span>`;
 
 function parse(fen) {
@@ -80,6 +80,7 @@ function render() {
   $("pause").hidden = S.opponent !== "stockfish" || !playing;
   $("pause").textContent = watching ? "Pause" : "Resume";
   $("reviewbtn").hidden = S.status !== "over";
+  $("savepgn").disabled = !S.moves.length;
   $("evaltoggle").textContent = prefs.eval === false ? "Show eval bar" : "Hide eval bar";
   $("nosf").hidden = S.stockfish;
   $("prev").disabled = $("first").disabled = ply() === 0;
@@ -198,9 +199,11 @@ function moveList() {
     const m = S.moves[i];
     return `<span class="mv${i + 1 === k && view !== null ? " on" : ""}" data-ply="${i + 1}">${m.rating && rated() ? badge(m.rating.label) : ""}${m.san}</span>`;
   };
+  // a loaded game can start at any move number, with Black to move
+  const [, turn, , , , first] = S.start_fen.split(" "), skip = turn === "b" ? 1 : 0;
   let html = "";
-  for (let i = 0; i < S.moves.length; i += 2)
-    html += `<div class="mrow"><span class="n">${i / 2 + 1}.</span>${cell(i)}${i + 1 < S.moves.length ? cell(i + 1) : "<span></span>"}</div>`;
+  for (let i = -skip; S.moves.length && i < S.moves.length; i += 2)
+    html += `<div class="mrow"><span class="n">${+first + (i + skip) / 2}.</span>${i < 0 ? "<span>...</span>" : cell(i)}${i + 1 < S.moves.length ? cell(i + 1) : "<span></span>"}</div>`;
   box.innerHTML = html || `<p class="note" style="padding:8px">Your moves and the bot's show up here.</p>`;
   (box.querySelector(".mv.on") || box.lastElementChild)?.scrollIntoView({block: "nearest"});
 }
@@ -416,6 +419,7 @@ $("flip").onclick = () => { flipped = !flipped; render(); };
 $("evaltoggle").onclick = () => { prefs.eval = prefs.eval === false; save(); render(); };
 $("newgame").onclick = $("again").onclick = () => { $("over").hidden = true; openSetup(); };
 $("reviewbtn").onclick = openReview;
+$("savepgn").onclick = () => Object.assign(document.createElement("a"), {href: "/api/pgn", download: "alexandrite.pgn"}).click();
 $("toboard").onclick = () => { $("over").hidden = true; goTo(0); };
 addEventListener("resize", () => S && evalBar());
 
@@ -430,6 +434,8 @@ function openSetup() {
   $("live").checked = p.live !== false;
   pick("color", p.color);
   pick("opponent", p.opponent);
+  $("importbox").open = false;
+  $("pgn").value = $("pgnfile").value = "";
   $("cancel").hidden = !S || S.status === "setup";
   syncElo();
   $("setup").hidden = false;
@@ -454,14 +460,14 @@ function syncElo() {
 $("elo").oninput = syncElo;
 $("cancel").onclick = () => $("setup").hidden = true;
 
-$("setupform").onsubmit = async e => {
-  e.preventDefault();
+// a new game from the setup screen's choices: /api/new, or /api/import with a PGN
+async function start(path, extra) {
   const num = id => $(id).value === "" ? null : +$(id).value;
   Object.assign(prefs, {elo: +$("elo").value, me: num("me"), sf_elo: num("sfelo"), color: picked("color"),
                         opponent: picked("opponent"), live: $("live").checked});
   save();
   try {
-    const s = await api("/api/new", {elo: prefs.elo, me: prefs.me, color: prefs.color, opponent: prefs.opponent, sf_elo: prefs.sf_elo});
+    const s = await api(path, {elo: prefs.elo, me: prefs.me, color: prefs.color, opponent: prefs.opponent, sf_elo: prefs.sf_elo, ...extra});
     $("setup").hidden = true;
     run++;
     watching = prefs.opponent === "stockfish";
@@ -476,6 +482,23 @@ $("setupform").onsubmit = async e => {
   } catch (err) {
     toast(err.message);
   }
+}
+$("setupform").onsubmit = e => { e.preventDefault(); start("/api/new"); };
+
+$("pgnfile").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 90_000) return toast("That file is too big. Load one game at a time.");
+  $("pgn").value = await file.text();
+};
+$("import").onclick = async () => {
+  const b = $("import"), pgn = $("pgn").value;
+  if (new Blob([pgn]).size > 90_000) return toast("That PGN is too big. Load one game at a time.");
+  b.disabled = true;
+  b.textContent = "Loading...";  // every move gets rated, so a long game takes a few seconds
+  await start("/api/import", {pgn});
+  b.disabled = false;
+  b.textContent = "Load game";
 };
 
 // ---- game review --------------------------------------------------------------

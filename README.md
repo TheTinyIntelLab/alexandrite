@@ -48,7 +48,7 @@ Use `uv run pytest` from a checkout to test the code. See the [build notes](docs
 
 ## Use
 
-The desktop app lets you pick the bot's rating, chart its mood after every move, and review the game. Run `uv run alexandrite --elo 1600 --me 1400` to set both ratings from a source checkout. The second rating sets the bot's starting expectations.
+The desktop app lets you pick the bot's rating, chart its mood after every move, and review the game. Save PGN downloads the game, and the start screen can load a PGN and carry on from its last move. Run `uv run alexandrite --elo 1600 --me 1400` to set both ratings from a source checkout. The second rating sets the bot's starting expectations.
 
 In a chess program, add the downloaded `alexandrite-engine` as a UCI engine and set `UCI_Elo` between 100 and 3000. `UCI_Opponent` can supply your rating in clients that support it. With the Python installation, use `alexandrite-uci` or `alexandrite --uci`.
 
