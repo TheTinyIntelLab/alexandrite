@@ -35,7 +35,7 @@ Stockfish grades moves for evaluation and review and can play the other side in 
 
 ## Install
 
-Check out the [Alexandrite v1 release](https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v1.0.0) for desktop and UCI binaries for Windows x86-64, macOS Apple Silicon and Linux x86-64, plus the Python wheel. The desktop app bundles Stockfish for game review. On Linux, use `chmod +x` before opening the download. Windows and macOS may prompt before opening the unsigned app.
+Check out the [Alexandrite v1 release](https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v1.0.0) for desktop and UCI binaries for Windows x86-64, macOS (Apple silicon and Intel) and Linux x86-64, plus the Python wheel. The desktop app bundles Stockfish for game review. On Linux, use `chmod +x` before opening the download. Windows and macOS may prompt before opening the unsigned app.
 
 To run from a source checkout with [uv](https://docs.astral.sh/uv/):
 

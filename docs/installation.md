@@ -1,7 +1,7 @@
 # Installation and builds
 
 Check out the [Alexandrite v1 release](https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v1.0.0)
-for desktop and UCI binaries for Windows x86-64, macOS Apple Silicon and Linux
+for desktop and UCI binaries for Windows x86-64, macOS (Apple silicon and Intel) and Linux
 x86-64, plus the Python wheel. Install the downloaded wheel
 into your own Python environment with `python -m pip install path/to/alexandrite-1.0.0-py3-none-any.whl`.
 
