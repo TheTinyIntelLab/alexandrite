@@ -27,6 +27,9 @@ uv run --with pyinstaller python packaging/build.py --stockfish /path/to/stockfi
 The outputs go to `dist/`. The app bundles the supplied Stockfish executable.
 See the [third-party notices](../packaging/THIRD-PARTY.md) for distribution terms.
 
+Pushing a `v*` tag builds the app and the engine for every system on GitHub Actions,
+starts each app to check that it plays, and attaches the files to the release.
+
 Run `uv build` to build Python distributions, `uv run pytest` to run the tests,
 and `tectonic paper/main.tex` to rebuild the preprint.
 

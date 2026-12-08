@@ -37,6 +37,28 @@ jobs:
         run: uv run --python 3.13 --with pyinstaller python packaging/build.py --stockfish "$STOCKFISH"
       - name: Smoke-test the engine
         run: printf 'uci\nisready\nposition startpos moves e2e4\ngo\nquit\n' | dist/alexandrite-engine-* | grep bestmove
+      - name: Smoke-test the app
+        timeout-minutes: 5
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            mkdir smoke && ditto -x -k dist/Alexandrite-*.zip smoke  # what people download
+            app=$(echo smoke/*.app/Contents/MacOS/*)
+          else
+            app=$(echo dist/Alexandrite-*)
+          fi
+          # without STOCKFISH, so the app has to find the one inside it
+          env -u STOCKFISH PORT=8799 ALEXANDRITE_NO_WINDOW=1 "$app" & pid=$!
+          # onefile builds run as two processes, and Windows needs the whole tree ended
+          trap 'if [ "$RUNNER_OS" = Windows ]; then taskkill //F //T //PID "$(cat /proc/$pid/winpid)"; else kill $pid; fi || true' EXIT
+          url=http://127.0.0.1:8799
+          ask() { curl -sSf --max-time 60 -b jar -c jar "$@"; echo; }
+          post() { ask -H 'Content-Type: application/json' -d "$2" "$url$1"; }
+          curl -sSf --retry 60 --retry-delay 1 --retry-connrefused -o /dev/null $url/
+          ask $url/api/state | grep -F '"stockfish": true'
+          post /api/new '{"elo": 400, "color": "white"}' | grep -F '"status": "playing"'
+          post /api/move '{"uci": "e2e4"}' | grep -F '"san": "e4", "uci": "e2e4"'
+          post /api/bot '{}' | grep -F '"by": "bot"'
+          ask $url/api/pgn | grep -F '1. e4'
       - uses: actions/upload-artifact@v4
         with:
           name: alexandrite-${{ matrix.os }}
