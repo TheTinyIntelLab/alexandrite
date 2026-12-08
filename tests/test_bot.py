@@ -100,3 +100,21 @@ def test_fractional_horizon_is_rolled_with_the_bots_own_dice():
     assert set(rolls) == {4, 5} and 0.2 < rolls.count(4) / 200 < 0.5  # 1.2 * 0.3 = 0.36 plies lost on average
     b = chess.Board()
     assert Bot(1600, seed=5).choose(b.copy()) == Bot(1600, seed=5).choose(b.copy())  # same seed, same game
+
+
+def test_mood_nudges_count_in_logits_so_habits_do_not_drown_them(monkeypatch):
+    import alexandrite.bot as bot_module
+    fen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
+
+    def changed():
+        n = 0
+        for s in range(8):
+            shaken = Bot(800, seed=s)
+            shaken.state.confidence = -0.9
+            n += shaken.choose(chess.Board(fen)) != Bot(800, seed=s).choose(chess.Board(fen))
+        return n
+
+    monkeypatch.setattr(bot_module, "MOOD_BETA", 0.0)
+    off = changed()
+    monkeypatch.setattr(bot_module, "MOOD_BETA", 10.0)
+    assert changed() > off

@@ -28,6 +28,9 @@ CAP = 50  # clamp so a found mate dominates without overflowing the softmax
 NODES = 33_000
 HABIT_ORDER = True  # order the candidates by the learned habits instead of shuffling the quiet ones (worth +28/750 human matches at 1200)
 HABIT_BETA = 1.5  # weight of the habit log-odds in the final softmax (logits, not pawns)
+# The mood's weight nudges also count straight in logits, like the habit prior (about 5.6 logits of
+# spread), so a band whose temperature barely scales them up still feels its mood. A starting guess.
+MOOD_BETA = 1.5
 HABIT_GLANCE = 0.0  # pawns per habit logit when shortlisting after the glance
 WINDOW = 3.0  # pawns below the best move that still get an exact score, before temperature widens it
 
@@ -82,7 +85,7 @@ class Bot:
         if not any(board.legal_moves):
             return None
         prof, rng = self.base, self.rng
-        weights = [WEIGHTS[n] for n in NAMES]
+        weights = flat = [WEIGHTS[n] for n in NAMES]
         if self.emotions:
             prof, weights = bend(prof, weights, self.state, self.elo, NAMES)
             # a horizon of 4.3 looks 5 deep 30% of the time; rolled in every mood, so a mood never
@@ -111,7 +114,9 @@ class Bot:
         # Scores relative to the best move before clamping: two mates (or a mate and a move only proved
         # worse than it) must not both clamp to CAP and tie.
         best = max(seen[m] for m in deep)
-        vals = [max(-CAP, min(CAP, seen[m] - best + score(feats[m], weights))) / prof.temperature for m in deep]
+        mood = [b - a for a, b in zip(flat, weights)]
+        vals = [max(-CAP, min(CAP, seen[m] - best + score(feats[m], weights))) / prof.temperature
+                + MOOD_BETA * score(feats[m], mood) for m in deep]
         # Habit pulls toward the moves people play; a nervous, hotter bot leans on it more. Only when
         # the bot looked for the reply: habits know "that square is covered", and adding them after a
         # skipped safety check would quietly undo the blunders a shaken mood is meant to cause.
