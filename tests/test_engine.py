@@ -107,3 +107,9 @@ def test_mate_beats_the_50_move_rule():
     b = chess.Board("6k1/5ppp/8/8/8/8/1Q6/1R4K1 w - - 99 1")  # the mating move is the 100th halfmove
     s = engine.scores(b, list(b.legal_moves), 3)
     assert max(s.values()) >= engine.MATE
+
+
+def test_an_unfinished_pass_is_thrown_away():
+    b = chess.Board("r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N2NP1/PP3PBP/R1BQ1RK1 w - - 0 9")
+    s = engine.scores(b, list(b.legal_moves), 8, breadth=8, nodes=50)  # 50 nodes die inside the 2-ply pass
+    assert max(s, key=s.get) == chess.Move.from_uci("f3e5")  # the 1-ply choice, not the unsearched c4c5

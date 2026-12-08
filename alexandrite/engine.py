@@ -439,13 +439,7 @@ def scores(board, moves, plies, breadth=None, settle=True, nodes=None, use_tt=Tr
                 best = max(best, v)
             out = done
         except _Timeout:
-            # an unfinished pass still helps if it finished the old best move: anything it scored
-            # better than that is a real improvement
-            if "partial" not in OFF and out and done and moves[0] in done:
-                merged = dict(out)
-                merged.update(done)
-                out = merged
-            break
+            break  # drop the unfinished pass: mixing depths can pick a move it never searched this deep
         moves = sorted(moves, key=lambda m: out.get(m, -INF), reverse=True)
     return out
 
