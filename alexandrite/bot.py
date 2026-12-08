@@ -88,9 +88,12 @@ class Bot:
         weights = flat = [WEIGHTS[n] for n in NAMES]
         if self.emotions:
             prof, weights = bend(prof, weights, self.state, self.elo, NAMES)
+            tilt, self.state.tilt = self.state.tilt, self.state.tilt / 2
             # a horizon of 4.3 looks 5 deep 30% of the time; rolled in every mood, so a mood never
             # shifts the dice the rest of the move uses
-            prof = replace(prof, horizon=int(prof.horizon) + (rng.random() < prof.horizon % 1))
+            h = max(1.0, prof.horizon - tilt)
+            prof = replace(prof, horizon=int(h) + (rng.random() < h % 1), temperature=prof.temperature * (1 + tilt),
+                           safety_check=max(0.0, prof.safety_check - 0.3 * tilt))
         careful = rng.random() < prof.safety_check  # otherwise it skips "what can they do back?"
         feats = all_features(board, sees=lambda t: noticed(rng, prof, t))
         prior = None

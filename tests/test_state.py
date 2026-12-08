@@ -197,3 +197,15 @@ def test_risk_wakes_up_a_piece_down_not_only_a_rook_down():
     s = State()
     s.observe(0, -2, 1200)
     assert s.risk > NEUTRAL["risk"]
+
+
+def test_a_big_blunder_or_a_nasty_surprise_tilts_and_strong_bands_tilt_less():
+    small, big, strong = State(), State(), State()
+    small.regret(0.3, 1200)
+    big.regret(3.0, 1200)
+    strong.regret(3.0, 2400)
+    assert small.tilt == 0 < strong.tilt < big.tilt
+    calm, shocked = State(), State()
+    calm.observe(-0.5, 0, 1200)
+    shocked.observe(-3, -2, 1200)
+    assert calm.tilt == 0 < shocked.tilt

@@ -48,6 +48,9 @@ class State:
     nervousness: float = NEUTRAL["nervousness"]
     risk: float = NEUTRAL["risk"]
     respect: float = NEUTRAL["respect"]
+    # A shock's after-burn: a big blunder or a nasty surprise tilts it for a move or three. It halves
+    # every move the bot plays and makes it play worse (shallower, skips checks, noisier), not differently.
+    tilt: float = 0.0
     base: dict = field(default_factory=lambda: dict(NEUTRAL), repr=False)  # what it drifts back to
 
     @classmethod
@@ -83,6 +86,7 @@ class State:
         r, g = reactivity(elo), -_squash(loss)
         self.confidence = max(-1.0, self.confidence + 0.9 * g * (1 + self.confidence) * r)
         self.nervousness = min(1.0, self.nervousness - 0.6 * g * r)
+        self.tilt = min(1.0, self.tilt - g * r)
 
     def observe(self, swing, eval_now, elo):
         """swing: how much better (+) or worse (-) the position looks than it did right after the bot's last move, in pawns."""
@@ -90,6 +94,8 @@ class State:
         # so a lost bot doesn't take every reply that fails to finish it off as good news.
         swing = (_chance(eval_now) - _chance(eval_now - swing)) / (K / 2)
         r, g = reactivity(elo), _squash(swing)
+        if swing <= -1.5:  # a nasty surprise, not a slow squeeze
+            self.tilt = min(1.0, self.tilt - g * r)
         c_prev = self.confidence
         # Wins lift confidence by less than losses crush it, and both scale with the room left,
         # so it neither pins at the cap nor ignores a hung queen.

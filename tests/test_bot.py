@@ -118,3 +118,12 @@ def test_mood_nudges_count_in_logits_so_habits_do_not_drown_them(monkeypatch):
     off = changed()
     monkeypatch.setattr(bot_module, "MOOD_BETA", 10.0)
     assert changed() > off
+
+
+def test_tilt_burns_off_within_a_few_moves():
+    bot, b = Bot(1200, seed=2), chess.Board()
+    bot.state.tilt = 0.8
+    for _ in range(3):
+        b.push(bot.choose(b))
+        b.push(next(iter(b.legal_moves)))
+    assert bot.state.tilt <= 0.1
