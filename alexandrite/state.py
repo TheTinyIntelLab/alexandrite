@@ -115,21 +115,27 @@ class State:
 
 
 def bend(prof, weights, state, elo, names):
-    """Return (profile, weights) after the state has pushed on them."""
+    """Return (profile, weights) after the state has pushed on them. Nerves and carelessness make it
+    play worse (shallower, sloppier); confidence, risk and respect only change its style."""
     r = reactivity(elo)
-    conf, nerv = max(0.0, state.confidence), max(0.0, state.nervousness - NEUTRAL["nervousness"])
+    sure, unsure = max(0.0, state.confidence), max(0.0, -state.confidence)
+    nerv = max(0.0, state.nervousness - NEUTRAL["nervousness"])
     careless = max(0.0, NEUTRAL["respect"] - state.respect)  # facing someone who looks weaker
+    awe = max(0.0, state.respect - NEUTRAL["respect"])  # facing someone who looks stronger
     prof = replace(
         prof,
         horizon=max(1, prof.horizon - round(1.2 * r * nerv) - round(0.6 * r * careless)),
         candidates=max(4, round(prof.candidates * (1 - 0.5 * r * nerv))),
         # confidence is left out on purpose: skipping the reply check made a winning bot grab defended pieces
         safety_check=max(0.0, prof.safety_check - r * (0.2 * nerv + 0.1 * careless)),
-        temperature=prof.temperature * (1 + r * nerv),
+        temperature=prof.temperature * (1 + r * nerv) / (1 + 0.4 * r * awe),
     )
     w = dict(zip(names, weights))
-    w["safety"] *= 1 + r * nerv
-    w["simplify"] += 0.5 * r * conf
+    # safety weighs 0 by default, so it has to be added to, not multiplied
+    w["safety"] += r * (0.4 * nerv + 0.3 * unsure + 0.2 * awe)
+    w["simplify"] += 0.5 * r * sure
+    w["threat"] -= 0.2 * r * unsure  # shaken: sit tight instead of starting things
+    w["activity"] -= 0.2 * r * unsure
     bold = state.risk - NEUTRAL["risk"]  # zero at neutral, so a calm bot is not nudged
     # Behind and gambling: go for tactics and threats, keep pieces on. Not "sharpness": it counts the
     # opponent's forcing replies, so pushing it rewarded leaving pieces hanging.

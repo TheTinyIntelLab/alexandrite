@@ -165,3 +165,21 @@ def test_a_lost_bot_barely_cheers_when_the_opponent_fails_to_finish_it():
     even.observe(2, 1, 1200)    # -1 -> +1: the game turned
     lost.observe(2, -8, 1200)   # -10 -> -8: still lost
     assert 0 < 4 * lost.confidence < even.confidence
+
+
+def test_low_confidence_plays_safe_and_quiet():
+    names = list(NAMES)
+    _, w = bend(profile(1200), [0.0] * len(names), State(confidence=-0.9), 1200, NAMES)
+    assert w[names.index("safety")] > 0 and w[names.index("threat")] < 0 and w[names.index("activity")] < 0
+
+
+def test_nerves_add_caution_even_from_a_zero_safety_weight():
+    names = list(NAMES)
+    _, w = bend(profile(1600), [0.0] * len(names), State(nervousness=0.9), 1600, NAMES)
+    assert w[names.index("safety")] > 0
+
+
+def test_respect_for_a_stronger_player_plays_tighter():
+    base = profile(1200)
+    p, _ = bend(base, W, State(respect=1.0), 1200, NAMES)
+    assert p.temperature < base.temperature and p.horizon == base.horizon
