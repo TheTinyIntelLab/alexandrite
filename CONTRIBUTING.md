@@ -2,7 +2,7 @@
 
 Tuning puts the bot on positions real players faced and searches for band settings that bring its average loss and blunder rate closer to theirs. Every trial runs the bot across the sample again, with Stockfish grading the moves.
 
-Start from an up-to-date `main` in your fork or in the upstream repository if you have write access. Use a branch for the pull request. For the full Windows run, follow [the runbook](AGENTS.md#runbook). The commands below are a smaller run you can perform by hand.
+Start from an up-to-date `main` in your fork or in the upstream repository if you have write access. Use a branch for the pull request. The commands below walk through a run by hand.
 
 ## 1. Set up
 
