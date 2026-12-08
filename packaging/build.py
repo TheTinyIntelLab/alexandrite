@@ -52,7 +52,8 @@ def main():
     pyinstaller(f"Alexandrite-{tag}", HERE / "app.py", *app, onefile=not mac)
     pyinstaller(f"alexandrite-engine-{tag}", HERE / "engine.py", *learned)
     if mac:
-        shutil.make_archive(str(DIST / f"Alexandrite-{tag}"), "zip", DIST, f"Alexandrite-{tag}.app")
+        # ditto keeps the symlinks inside the .app; shutil.make_archive left the linked folders empty
+        subprocess.run(["ditto", "-c", "-k", "--keepParent", DIST / f"Alexandrite-{tag}.app", DIST / f"Alexandrite-{tag}.zip"], check=True)
         shutil.rmtree(DIST / f"Alexandrite-{tag}.app")
         shutil.rmtree(DIST / f"Alexandrite-{tag}", ignore_errors=True)
     for n in notices:
