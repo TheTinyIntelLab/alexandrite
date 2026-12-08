@@ -175,6 +175,8 @@ def test_static_files_are_served_and_nothing_else(server):
 def test_the_app_deletes_its_browser_profile_once_the_window_closes(monkeypatch, tmp_path):
     profile = tmp_path / "profile"
     profile.mkdir()
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.delenv("ALEXANDRITE_NO_WINDOW", raising=False)
     monkeypatch.setattr(gui, "window", lambda url: (subprocess.Popen([sys.executable, "-c", ""]), str(profile)))
     gui.app()  # returns because the "window" exits at once
     assert not profile.exists()

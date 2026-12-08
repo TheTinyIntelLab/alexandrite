@@ -385,12 +385,15 @@ def discard(proc, profile):
 def app():
     """The desktop app: a private server on a free port and a window on it. Quits when the window closes:
     the app-mode browser exits, or the page says bye and doesn't come back within 5 s (a reload pings again),
-    or the pings stop for 150 s (long, because browsers slow timers in background tabs to once a minute)."""
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    or the pings stop for 150 s (long, because browsers slow timers in background tabs to once a minute).
+    PORT picks the port and ALEXANDRITE_NO_WINDOW=1 opens no window; CI uses both to test the built app."""
+    server = ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("PORT") or 0)), Handler)
     opened = time.monotonic()
 
     def watch():
-        proc, profile = window(f"http://127.0.0.1:{server.server_port}/")  # here, so a browser command that waits can't hold up the server
+        proc = profile = None
+        if os.environ.get("ALEXANDRITE_NO_WINDOW") != "1":
+            proc, profile = window(f"http://127.0.0.1:{server.server_port}/")  # here, so a browser command that waits can't hold up the server
         while True:
             time.sleep(1)
             now, last = time.monotonic(), PINGS[0] if PINGS else opened
