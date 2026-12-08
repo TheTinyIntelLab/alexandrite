@@ -356,18 +356,30 @@ NAMES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"
 
 def window(url):
     """Open the app's window: a Chromium-family browser in app mode if there is one, else the default browser.
-    Returns the app-mode process, or None when it went to the default browser."""
+    Returns the app-mode process and its throwaway profile folder, or (None, None) for the default browser."""
     import webbrowser
 
     paths = [os.path.expandvars(p) for p in BROWSERS.get(sys.platform, [])] + [shutil.which(n) for n in NAMES]
     path = next((p for p in paths if p and os.path.isfile(p)), None)
     if path is None:
         webbrowser.open_new(url)
-        return None
+        return None, None
     profile = tempfile.mkdtemp(prefix="alexandrite-")  # its own profile, so it runs as its own window and process
     return subprocess.Popen([path, f"--app={url}", f"--user-data-dir={profile}", "--window-size=1280,860",
                              "--no-first-run", "--no-default-browser-check"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL), profile
+
+
+def discard(proc, profile):
+    """Delete the window's profile once its browser has exited, ending a browser that outlives its window (macOS)."""
+    for stop in (proc.terminate, proc.kill):
+        try:
+            proc.wait(5)
+            break
+        except subprocess.TimeoutExpired:
+            stop()
+    proc.wait()
+    shutil.rmtree(profile, ignore_errors=True)
 
 
 def app():
@@ -378,12 +390,14 @@ def app():
     opened = time.monotonic()
 
     def watch():
-        proc = window(f"http://127.0.0.1:{server.server_port}/")  # here, so a browser command that waits can't hold up the server
+        proc, profile = window(f"http://127.0.0.1:{server.server_port}/")  # here, so a browser command that waits can't hold up the server
         while True:
             time.sleep(1)
             now, last = time.monotonic(), PINGS[0] if PINGS else opened
             closed = BYES and BYES[0] > last and now - BYES[0] > 5
             if (proc and proc.poll() is not None) or closed or now - last > 150:
+                if proc:
+                    discard(proc, profile)  # before shutdown: this thread dies with the server
                 return server.shutdown()
 
     threading.Thread(target=watch, daemon=True).start()

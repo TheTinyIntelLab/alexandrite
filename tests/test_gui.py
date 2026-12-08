@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -168,3 +170,11 @@ def test_static_files_are_served_and_nothing_else(server):
             urllib.request.urlopen(server + path)
     for path in ("/api/ping", "/api/bye"):
         assert json.load(urllib.request.urlopen(server + path, b"{}")) == {"ok": True}
+
+
+def test_the_app_deletes_its_browser_profile_once_the_window_closes(monkeypatch, tmp_path):
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    monkeypatch.setattr(gui, "window", lambda url: (subprocess.Popen([sys.executable, "-c", ""]), str(profile)))
+    gui.app()  # returns because the "window" exits at once
+    assert not profile.exists()
