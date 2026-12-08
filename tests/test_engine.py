@@ -99,3 +99,11 @@ def test_leaves_see_mate_and_stalemate():
     b = chess.Board("7k/8/6Q1/8/8/8/8/6K1 w - - 0 1")
     stalemate = chess.Move.from_uci("g6f7")
     assert engine.scores(b, [stalemate], 1)[stalemate] == 0.0  # not a winning queen
+
+
+def test_mate_beats_the_50_move_rule():
+    b = chess.Board("7k/Q7/6K1/8/8/8/8/8 w - - 100 80")  # the mover can still mate instead of claiming
+    assert engine.position(b, 2) >= engine.MATE
+    b = chess.Board("6k1/5ppp/8/8/8/8/1Q6/1R4K1 w - - 99 1")  # the mating move is the 100th halfmove
+    s = engine.scores(b, list(b.legal_moves), 3)
+    assert max(s.values()) >= engine.MATE

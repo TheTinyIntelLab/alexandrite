@@ -310,8 +310,11 @@ class Search:
             if not any(board.generate_legal_moves()):  # a leaf can still be mate or stalemate
                 return _mated(ply) if in_check else 0.0
             return self.quiesce(board, alpha, beta, ply=ply) if self.settle else evaluate(board)
-        if board.is_insufficient_material() or board.halfmove_clock >= 100:
+        if board.is_insufficient_material():
             return 0.0
+        # Mate ends the game before the 50-move claim. At the root (ply 0) the mover can still play a mate.
+        if ply and board.halfmove_clock >= 100:
+            return _mated(ply) if in_check and not any(board.generate_legal_moves()) else 0.0
 
         key = chess.polyglot.zobrist_hash(board)
         if self.line and (key in self.history or key in self.line):
