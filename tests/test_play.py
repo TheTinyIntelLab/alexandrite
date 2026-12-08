@@ -1,6 +1,7 @@
 import io
 
 import chess
+import pytest
 
 from alexandrite.play import match, uci_loop
 
@@ -59,3 +60,12 @@ def test_terminal_asks_until_it_gets_a_rating():
     answers = iter(["abc", "5000", "1600"])
     assert ask("? ", 1200, lambda _: next(answers)) == 1600
     assert ask("? ", 1200, lambda _: "") == 1200
+
+
+@pytest.mark.parametrize("argv", [["--elo"], ["--me"], ["--elo", "lots"], ["--elo", "1200", "--me", "x"]])
+def test_a_missing_or_bad_rating_exits_with_one_line(argv):
+    from alexandrite.__main__ import main
+
+    with pytest.raises(SystemExit) as e:
+        main(argv)
+    assert "needs a rating" in e.value.code and "\n" not in e.value.code  # a message exits with status 1

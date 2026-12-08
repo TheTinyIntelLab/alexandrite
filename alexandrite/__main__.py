@@ -38,7 +38,14 @@ def main(argv=None):
         from .play import uci_loop
 
         return uci_loop()
-    flag = lambda name: _rating(argv[argv.index(name) + 1]) if name in argv else None
+    def flag(name):
+        if name not in argv:
+            return None
+        try:
+            return _rating(argv[argv.index(name) + 1])
+        except (IndexError, ValueError):
+            sys.exit(f"{name} needs a rating from {ELO_MIN} to {ELO_MAX}")
+
     elo, me = flag("--elo"), flag("--me")
     if elo is None and "--gui" not in argv:
         print("Alexandrite plays like a person of the rating you pick, from 100 to 3000.")
