@@ -1,14 +1,14 @@
 <div align="center">
-  <img src="images/logo.png" width="160" alt="Alexandrite logo" />
+  <img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/logo.png" width="160" alt="Alexandrite logo" />
   <h1>Alexandrite</h1>
   <p>A human-like chess engine that plays from a mood</p>
 </div>
 
 <div align="center">
-  <a href="https://thetinyintelligencelab.vercel.app/"><img src="images/lab_badge.svg" alt="The Tiny Intelligence Lab" /></a>
-  <a href="https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v1.0.0"><img src="images/status_badge.svg" alt="Version 1.0.0" /></a>
-  <a href="paper/main.pdf"><img src="images/paper_badge.svg" alt="Research preprint" /></a>
-  <a href="LICENSE"><img src="images/license_badge.svg" alt="Code license: Apache 2.0" /></a>
+  <a href="https://thetinyintelligencelab.vercel.app/"><img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/lab_badge.svg" alt="The Tiny Intelligence Lab" /></a>
+  <a href="https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v1.0.0"><img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/status_badge.svg" alt="Version 1.0.0" /></a>
+  <a href="https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf"><img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/paper_badge.svg" alt="Research preprint" /></a>
+  <a href="https://github.com/TheTinyIntelLab/alexandrite/blob/main/LICENSE"><img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/license_badge.svg" alt="Code license: Apache 2.0" /></a>
 </div>
 
 <p align="center">
@@ -21,7 +21,7 @@
   <a href="#citation">Citation</a>
 </p>
 
-<p align="center"><a href="paper/main.pdf">Read the research preprint</a></p>
+<p align="center"><a href="https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf">Read the research preprint</a></p>
 
 Alexandrite 1.0.0 is the first stable release. Its UCI options, command-line flags and Python entry points are stable within the major version. Alexandrite tries to play chess like a person of a chosen rating. It searches a short list of moves and adjusts how it looks ahead, checks replies and chooses a move using four numbers that change during the game: confidence, nervousness, risk and respect. The band numbers describe play settings. Their actual strength depends on the opponent and test conditions.
 
@@ -29,9 +29,9 @@ Alexandrite 1.0.0 is the first stable release. Its UCI options, command-line fla
 
 Alexandrite notices captures, checks and rescues before quiet moves. A small logistic model learned from human games helps order the candidates and, after a safety check, helps choose among them. The engine searches that shortlist with a fixed node budget and scores positions with named rules fitted to FIDE classical game outcomes. Its own assessment of each move feeds back into the mood.
 
-<img src="images/overview.svg" alt="A cycle in which search scores and mood shape move choice, then the engine's assessment of each move updates the mood." width="100%" />
+<img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/overview.svg" alt="A cycle in which search scores and mood shape move choice, then the engine's assessment of each move updates the mood." width="100%" />
 
-Stockfish grades moves for evaluation and review and can play the other side in the app. Alexandrite chooses its own moves. The [engine notes](docs/engine-design.md) cover the psychology and the behavior that changed during development.
+Stockfish grades moves for evaluation and review and can play the other side in the app. Alexandrite chooses its own moves. The [engine notes](https://github.com/TheTinyIntelLab/alexandrite/blob/main/docs/engine-design.md) cover the psychology and the behavior that changed during development.
 
 ## Install
 
@@ -44,7 +44,7 @@ uv sync --python 3.14
 uv run alexandrite --elo 1600
 ```
 
-Use `uv run pytest` from a checkout to test the code. See the [build notes](docs/installation.md) for packaging and rebuilding the paper.
+Use `uv run pytest` from a checkout to test the code. See the [build notes](https://github.com/TheTinyIntelLab/alexandrite/blob/main/docs/installation.md) for packaging and rebuilding the paper.
 
 ## Use
 
@@ -56,9 +56,9 @@ In a chess program, add the downloaded `alexandrite-engine` as a UCI engine and 
 
 ## Results
 
-Alexandrite 1.0.0 matched 271 of 750 human moves on held-out Maia-2 positions (36.1%). At the 1200 setting, it solved 89 of 879 ECM positions. The [benchmark report](benchmarks.md) lists scores for all six suites and how to rerun them.
+Alexandrite 1.0.0 matched 271 of 750 human moves on held-out Maia-2 positions (36.1%). At the 1200 setting, it solved 89 of 879 ECM positions. The [benchmark report](https://github.com/TheTinyIntelLab/alexandrite/blob/main/benchmarks.md) lists scores for all six suites and how to rerun them.
 
-In a separate [FIDE classical run](tuning.md), tuning closed about a quarter of the held-out win-chance-loss gap at 1600 and 2000. In the [follow-up matches](matches/fide-classical.md), 2000 took 13 of 20 points against 1600, and 2400 took 5.5 of 20 against 2000.
+In a separate [FIDE classical run](https://github.com/TheTinyIntelLab/alexandrite/blob/main/tuning.md), tuning closed about a quarter of the held-out win-chance-loss gap at 1600 and 2000. In the [follow-up matches](https://github.com/TheTinyIntelLab/alexandrite/blob/main/matches/fide-classical.md), 2000 took 13 of 20 points against 1600, and 2400 took 5.5 of 20 against 2000.
 
 ## Limitations
 
@@ -68,17 +68,17 @@ The lowest bands were tuned on one player's mostly fast games. The FIDE tuning c
 
 ## Documentation and repository
 
-- [Preprint](paper/main.pdf) and [LaTeX source](paper/main.tex) cover the method, psychology and mood replay.
-- [Benchmarks](benchmarks.md), [classical tuning](tuning.md) and [match reports](matches/) record results and reproduction commands.
-- [Engine notes](docs/engine-design.md) cover design decisions and earlier experiments.
-- [Installation and builds](docs/installation.md) covers the desktop app, UCI, Stockfish and rebuilding the paper.
-- [Changelog](CHANGELOG.md) and [contribution guide](CONTRIBUTING.md) cover release history and the tuning workflow.
+- [Preprint](https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf) and [LaTeX source](https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.tex) cover the method, psychology and mood replay.
+- [Benchmarks](https://github.com/TheTinyIntelLab/alexandrite/blob/main/benchmarks.md), [classical tuning](https://github.com/TheTinyIntelLab/alexandrite/blob/main/tuning.md) and [match reports](https://github.com/TheTinyIntelLab/alexandrite/tree/main/matches/) record results and reproduction commands.
+- [Engine notes](https://github.com/TheTinyIntelLab/alexandrite/blob/main/docs/engine-design.md) cover design decisions and earlier experiments.
+- [Installation and builds](https://github.com/TheTinyIntelLab/alexandrite/blob/main/docs/installation.md) covers the desktop app, UCI, Stockfish and rebuilding the paper.
+- [Changelog](https://github.com/TheTinyIntelLab/alexandrite/blob/main/CHANGELOG.md) and [contribution guide](https://github.com/TheTinyIntelLab/alexandrite/blob/main/CONTRIBUTING.md) cover release history and the tuning workflow.
 - `alexandrite/` contains the engine and app, `bench/` the benchmark harness, and `tests/` the test suite.
 
 ## License
 
-Alexandrite's original code is licensed under [Apache 2.0](LICENSE). The ready-made app and engine also bundle GPL software. See the [third-party notices](packaging/THIRD-PARTY.md) for the terms that apply to those downloads.
+Alexandrite's original code is licensed under [Apache 2.0](https://github.com/TheTinyIntelLab/alexandrite/blob/main/LICENSE). The ready-made app and engine also bundle GPL software. See the [third-party notices](https://github.com/TheTinyIntelLab/alexandrite/blob/main/packaging/THIRD-PARTY.md) for the terms that apply to those downloads.
 
 ## Citation
 
-Use [CITATION.cff](CITATION.cff) to cite the software and the [preprint](paper/main.pdf) by Animesh Singh and Arjun Vijay Prakash of The Tiny Intelligence Lab.
+Use [CITATION.cff](https://github.com/TheTinyIntelLab/alexandrite/blob/main/CITATION.cff) to cite the software and the [preprint](https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf) by Animesh Singh and Arjun Vijay Prakash of The Tiny Intelligence Lab.
