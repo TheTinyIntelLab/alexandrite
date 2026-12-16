@@ -35,7 +35,7 @@ Stockfish grades moves for evaluation and review and can play the other side in 
 
 ## Install
 
-Download the desktop app or the UCI engine for Windows x86-64, macOS (Apple silicon and Intel) or Linux x86-64 from the [latest release](https://github.com/TheTinyIntelLab/alexandrite/releases/latest). The desktop app bundles Stockfish for game review. On Linux, use `chmod +x` before opening the download. The downloads aren't signed yet. On Windows, click "More info" and then "Run anyway". On macOS, open the app once, then click "Open Anyway" under System Settings > Privacy & Security.
+Download the desktop app or the UCI engine for Windows x86-64, macOS (Apple silicon and Intel) or Linux x86-64 from the [latest release](https://github.com/TheTinyIntelLab/alexandrite/releases/latest). The desktop app bundles Stockfish for game review. On a Mac, both need macOS 14 or newer. On Linux, use `chmod +x` before opening the download. The downloads aren't signed yet. On Windows, click "More info" and then "Run anyway". On macOS, open the app once, then click "Open Anyway" under System Settings > Privacy & Security.
 
 With Python 3.11 or newer, you can install it from PyPI instead. `alexandrite` opens the game in your browser:
 

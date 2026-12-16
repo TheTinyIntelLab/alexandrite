@@ -1,7 +1,7 @@
 # Installation and builds
 
 The [latest release](https://github.com/TheTinyIntelLab/alexandrite/releases/latest) has desktop and UCI binaries for
-Windows x86-64, macOS (Apple silicon and Intel) and Linux x86-64. With Python 3.11
+Windows x86-64, macOS 14 or newer (Apple silicon and Intel) and Linux x86-64. With Python 3.11
 or newer, `pip install alexandrite` installs the `alexandrite`, `alexandrite-uci`
 and `alexandrite-review` commands.
 
