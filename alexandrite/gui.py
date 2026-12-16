@@ -62,11 +62,14 @@ threading._register_atexit(close_engines)
 
 
 def engine(job):
-    """A Stockfish for `job`, opened on first use, or None without Stockfish."""
+    """A Stockfish for `job`, opened on first use, or None without a working Stockfish."""
     if job not in ENGINES:
         path = find_stockfish()
         quiet = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}  # no console flash
-        ENGINES[job] = chess.engine.SimpleEngine.popen_uci(path, **quiet) if path else None
+        try:
+            ENGINES[job] = chess.engine.SimpleEngine.popen_uci(path, **quiet) if path else None
+        except (OSError, chess.engine.EngineError):  # one that dies on start counts as missing, so play goes on
+            ENGINES[job] = None
     return ENGINES[job]
 
 
@@ -79,7 +82,12 @@ def analyse(board):
             return None
         if len(CACHE) > 50_000:  # a public server sees endless positions
             CACHE.clear()
-        CACHE[fen] = sf.analyse(board, chess.engine.Limit(depth=12), multipv=2)
+        try:
+            CACHE[fen] = sf.analyse(board, chess.engine.Limit(depth=12), multipv=2)
+        except chess.engine.EngineError:  # it died mid-game: carry on without ratings
+            sf.close()
+            ENGINES["rate"] = None
+            return None
     return CACHE[fen]
 
 
@@ -228,7 +236,7 @@ class Game:
             "mood": self.mood(), "base": dict(self.bot.state.base),
             "summary": summary,
             "can_takeback": self.started and any(len(s[0].move_stack) < len(b.move_stack) for s in self.saved),
-            "stockfish": find_stockfish() is not None,
+            "stockfish": engine("rate") is not None,
         }
 
     def _colors(self):

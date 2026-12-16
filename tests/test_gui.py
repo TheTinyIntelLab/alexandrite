@@ -131,6 +131,25 @@ def test_stockfish_plays_your_side_and_you_cannot():
     assert len(g.board.move_stack) == 4
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the broken Stockfish is a shell script")
+@pytest.mark.parametrize("script", [
+    "exit 1",  # dies on start, like the Stockfish in the Intel Mac app on GitHub's runner
+    "while read l; do case $l in uci) echo option name MultiPV type spin default 1 min 1 max 9; echo uciok;;"
+    " isready) echo readyok;; go*) exit 1;; esac; done"], ids=["start", "midgame"])
+def test_a_broken_stockfish_means_no_ratings_but_the_game_goes_on(monkeypatch, tmp_path, script):
+    sf = tmp_path / "stockfish"
+    sf.write_text(f"#!/bin/sh\n{script}\n")
+    sf.chmod(0o755)
+    monkeypatch.setenv("STOCKFISH", str(sf))
+    monkeypatch.setattr(gui, "ENGINES", {})
+    monkeypatch.setattr(gui, "CACHE", {})
+    g = Game(400)
+    g.move("e2e4")
+    g.bot_move()
+    s = g.state()
+    assert len(s["moves"]) == 2 and s["eval"] is None and not s["stockfish"]
+
+
 @pytest.fixture
 def server():
     s = ThreadingHTTPServer(("127.0.0.1", 0), gui.Handler)

@@ -10,6 +10,7 @@
 
 ### App
 - Save PGN downloads the game. The start screen can load a PGN, pasted in or from a file, and play carries on from its last move.
+- A Stockfish that crashes now just means no move ratings. Before, one that crashed on start stopped the game from starting.
 - Closing the app deletes the browser profile its window used. Before, every launch left one behind in the temp folder.
 - `PORT` sets the app's port, and `ALEXANDRITE_NO_WINDOW=1` starts it without a window.
 
