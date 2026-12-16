@@ -33,7 +33,8 @@ jobs:
         run: |
           curl -sSfL -o "${{ matrix.stockfish }}" "https://github.com/official-stockfish/Stockfish/releases/latest/download/${{ matrix.stockfish }}"
           mkdir sf
-          case "${{ matrix.stockfish }}" in *.zip) unzip -q "${{ matrix.stockfish }}" -d sf ;; *) tar -xf "${{ matrix.stockfish }}" -C sf ;; esac
+          # windows-latest has no unzip, so Python opens the zip
+          case "${{ matrix.stockfish }}" in *.zip) uv run --no-project python -m zipfile -e "${{ matrix.stockfish }}" sf ;; *) tar -xf "${{ matrix.stockfish }}" -C sf ;; esac
           echo "STOCKFISH=$(find sf -maxdepth 2 -type f -name 'stockfish-*' | head -1)" >> "$GITHUB_ENV"
       - name: Build
         run: uv run --python 3.13 --with pyinstaller python packaging/build.py --stockfish "$STOCKFISH"
