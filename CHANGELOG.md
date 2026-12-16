@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.1.0 (December 2026)
+
+### Install
+- Alexandrite is on PyPI, so `pip install alexandrite` works. The release workflow publishes it.
+- There's now an Intel Mac build next to the Apple silicon one.
+- The macOS zip keeps the symlinks inside the app. In 1.0.0, `shutil.make_archive` stored those linked folders as empty ones.
+- Each build starts the packaged app and plays a move on GitHub Actions before its files reach the release.
+
+### App
+- Save PGN downloads the game. The start screen can load a PGN, pasted in or from a file, and play carries on from its last move.
+- Closing the app deletes the browser profile its window used. Before, every launch left one behind in the temp folder.
+- `PORT` sets the app's port, and `ALEXANDRITE_NO_WINDOW=1` starts it without a window.
+
+### Engine
+- The search checks for checkmate before applying the 50-move rule. It used to score a mate that landed on the 50-move limit as a draw.
+- When the node budget runs out partway through a deeper pass, the bot keeps the last finished pass. It used to mix the two, so it could play a move it had never searched that deep.
+
+### Command line
+- `--elo` or `--me` without a number now says what's missing instead of crashing.
+
+### Development
+- Pull requests run the tests on Python 3.11 and 3.14, and a test pins the 1.0 scripts, flags and UCI options.
+- Install, build and design notes moved to `docs/`, and the paper and citation list the authors' lab.
+
 ## 1.0.0 (December 2026)
 
 The first stable release. The engine, the mood and the app are the same as in 0.2.0. From here on, version numbers follow semantic versioning: the UCI options, the command-line flags and the Python entry points only change in a new major version.

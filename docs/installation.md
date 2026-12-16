@@ -1,9 +1,9 @@
 # Installation and builds
 
-Check out the [Alexandrite v1 release](https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v1.0.0)
-for desktop and UCI binaries for Windows x86-64, macOS (Apple silicon and Intel) and Linux
-x86-64, plus the Python wheel. Install the downloaded wheel
-into your own Python environment with `python -m pip install path/to/alexandrite-1.0.0-py3-none-any.whl`.
+The [latest release](https://github.com/TheTinyIntelLab/alexandrite/releases/latest) has desktop and UCI binaries for
+Windows x86-64, macOS (Apple silicon and Intel) and Linux x86-64. With Python 3.11
+or newer, `pip install alexandrite` installs the `alexandrite`, `alexandrite-uci`
+and `alexandrite-review` commands.
 
 From a source checkout, run `uv sync --python 3.14`, then
 `uv run alexandrite --elo 1600 --me 1400` for the browser game or

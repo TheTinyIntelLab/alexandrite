@@ -6,7 +6,7 @@
 
 <div align="center">
   <a href="https://thetinyintelligencelab.vercel.app/"><img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/lab_badge.svg" alt="The Tiny Intelligence Lab" /></a>
-  <a href="https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v1.0.0"><img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/status_badge.svg" alt="Version 1.0.0" /></a>
+  <a href="https://github.com/TheTinyIntelLab/alexandrite/releases/latest"><img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/status_badge.svg" alt="Version 1.1.0" /></a>
   <a href="https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf"><img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/paper_badge.svg" alt="Research preprint" /></a>
   <a href="https://github.com/TheTinyIntelLab/alexandrite/blob/main/LICENSE"><img src="https://raw.githubusercontent.com/TheTinyIntelLab/alexandrite/main/images/license_badge.svg" alt="Code license: Apache 2.0" /></a>
 </div>
@@ -16,14 +16,14 @@
   <a href="https://huggingface.co/TheTinyIntelLab/alexandrite">Model</a> &middot;
   <a href="#results">Evaluation</a> &middot;
   <a href="#install">Quick start</a> &middot;
-  <a href="https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v1.0.0">v1 downloads</a> &middot;
+  <a href="https://github.com/TheTinyIntelLab/alexandrite/releases/latest">Downloads</a> &middot;
   <a href="#license">License</a> &middot;
   <a href="#citation">Citation</a>
 </p>
 
 <p align="center"><a href="https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf">Read the research preprint</a></p>
 
-Alexandrite 1.0.0 is the first stable release. Its UCI options, command-line flags and Python entry points are stable within the major version. Alexandrite tries to play chess like a person of a chosen rating. It searches a short list of moves and adjusts how it looks ahead, checks replies and chooses a move using four numbers that change during the game: confidence, nervousness, risk and respect. The band numbers describe play settings. Their actual strength depends on the opponent and test conditions.
+Alexandrite tries to play chess like a person of a chosen rating. It searches a short list of moves and adjusts how it looks ahead, checks replies and chooses a move using four numbers that change during the game: confidence, nervousness, risk and respect. The band numbers describe play settings. Their actual strength depends on the opponent and test conditions. Since 1.0.0, the UCI options, command-line flags and Python entry points only change in a new major version.
 
 ## How it works
 
@@ -35,7 +35,14 @@ Stockfish grades moves for evaluation and review and can play the other side in 
 
 ## Install
 
-Check out the [Alexandrite v1 release](https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v1.0.0) for desktop and UCI binaries for Windows x86-64, macOS (Apple silicon and Intel) and Linux x86-64, plus the Python wheel. The desktop app bundles Stockfish for game review. On Linux, use `chmod +x` before opening the download. Windows and macOS may prompt before opening the unsigned app.
+Download the desktop app or the UCI engine for Windows x86-64, macOS (Apple silicon and Intel) or Linux x86-64 from the [latest release](https://github.com/TheTinyIntelLab/alexandrite/releases/latest). The desktop app bundles Stockfish for game review. On Linux, use `chmod +x` before opening the download. The downloads aren't signed yet. On Windows, click "More info" and then "Run anyway". On macOS, open the app once, then click "Open Anyway" under System Settings > Privacy & Security.
+
+With Python 3.11 or newer, you can install it from PyPI instead. `alexandrite` opens the game in your browser:
+
+```bash
+pip install alexandrite
+alexandrite
+```
 
 To run from a source checkout with [uv](https://docs.astral.sh/uv/):
 
