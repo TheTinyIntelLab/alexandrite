@@ -21,7 +21,7 @@ jobs:
           - os: macos-latest
             stockfish: stockfish-macos-universal.tar.gz
           - os: macos-15-intel
-            stockfish: stockfish-macos-universal.tar.gz
+            stockfish: source
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -29,12 +29,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: Download Stockfish
+      - name: Get Stockfish
         run: |
-          curl -sSfL -o "${{ matrix.stockfish }}" "https://github.com/official-stockfish/Stockfish/releases/latest/download/${{ matrix.stockfish }}"
           mkdir sf
-          # windows-latest has no unzip, so Python opens the zip
-          case "${{ matrix.stockfish }}" in *.zip) uv run --no-project python -m zipfile -e "${{ matrix.stockfish }}" sf ;; *) tar -xf "${{ matrix.stockfish }}" -C sf ;; esac
+          if [ "${{ matrix.stockfish }}" = source ]; then
+            # The universal macOS build keeps its net in the Apple silicon half, so the Intel half
+            # that PyInstaller cuts out of it crashes on start. Build an Intel one from the same tag.
+            git clone -q --depth 1 --branch sf_19 https://github.com/official-stockfish/Stockfish.git sf/stockfish
+            make -C sf/stockfish/src -j4 build ARCH=x86-64-sse41-popcnt
+            mv sf/stockfish/src/stockfish sf/stockfish/stockfish-macos-x86-64
+          else
+            curl -sSfL -o "${{ matrix.stockfish }}" "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/${{ matrix.stockfish }}"
+            # windows-latest has no unzip, so Python opens the zip
+            case "${{ matrix.stockfish }}" in *.zip) uv run --no-project python -m zipfile -e "${{ matrix.stockfish }}" sf ;; *) tar -xf "${{ matrix.stockfish }}" -C sf ;; esac
+          fi
           echo "STOCKFISH=$(find sf -maxdepth 2 -type f -name 'stockfish-*' | head -1)" >> "$GITHUB_ENV"
       - name: Build
         run: uv run --python 3.13 --with pyinstaller python packaging/build.py --stockfish "$STOCKFISH"
