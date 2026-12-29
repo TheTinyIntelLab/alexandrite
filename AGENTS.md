@@ -16,7 +16,7 @@ A pull request that breaks one gets closed.
 4. **Don't commit data, weights you didn't mean to ship, or binaries.** No PGN or game files, no Stockfish, no `runs/`, no `.venv/`.
 5. **Don't edit tests to make them pass.** If a change breaks a test and you believe the test is wrong, say why in the pull request and change it in its own commit.
 6. **Don't change the 1.0 surface.** The scripts, flags and UCI options pinned in `tests/test_surface.py` stay as they are.
-7. **Leave the mood alone** (`state.py`, and the mood code in `bot.py`). That's separate work on another branch.
+7. **Change the mood only through the knobs in `v2/MOOD-RUNS.md`** (`state.py`, and the mood code in `bot.py`), one knob per commit, each checked by the mood runs.
 8. **Commits:** small, one logical change each, lowercase, no trailing period (`fold the habit tables left to right`). No `Co-Authored-By` trailers and no "Generated with" lines, in commits or the pull request.
 9. **Writing:** plain language, short sentences, no em dashes, no hype. This covers the pull request, `tuning.md`, `benchmarks.md` and code comments.
 
@@ -40,6 +40,7 @@ bench/run.py       benchmark suites: human, hdev, wac, sts, ...
 packaging/         PyInstaller builds of the app and the engine
 v2/PLAN.md         what v2 changes and why. Read it
 v2/run.py          the runner
+v2/MOOD-RUNS.md    the mood checks and their knobs; v2/mood/ holds the scripts
 ```
 
 ## Setup
@@ -70,6 +71,10 @@ uv run --python 3.14 --with scipy python v2/run.py
 It streams one Lichess month (rated rapid and classical games, no bots, up to 10,000 games per 200-point rating band, stopping after 20 million games read), fetches 12 months of FIDE classical games, then benchmarks the bot, retrains today's habit layout on 100,000 of the new positions (about 5 GB of RAM) and grades the bot against held-out games. Downloads go to `../v2-data`. A stopped run picks up from the last finished step when you start it again. Nothing in the repo changes.
 
 `runs/before/summary.md` holds the baseline. Its habits number is a first look at today's layout on the new games. It isn't comparable with the old 36.7%, which came from different data. The real bar is layout A in task 2, trained on the same positions as the others.
+
+### M. The mood runs (1 to 2 hours, plus a rerun per knob)
+
+Follow `v2/MOOD-RUNS.md` until every pass bar there holds, or you've tried each knob once. Do this before task 1, because tasks 2 to 5 measure a bot whose mood is settled.
 
 ### 1. Drop numpy and the net (PLAN step 1)
 
@@ -126,7 +131,7 @@ Then update the docs from `runs/after/summary.md`:
 ## The pull request
 
 1. Last commit: `git rm -r AGENTS.md CLAUDE.md v2` with the message `drop the v2 runbook`. These files are for this run only and don't belong on `main`.
-2. Push the branch and open the pull request against `main`, titled `v2: smaller habit prior, no numpy, separate top bands, tuned low bands`.
+2. Push the branch and open the pull request against `main`, titled `v2: mood that changes play, smaller habit prior, no numpy, separate top bands, tuned low bands`.
 3. Body: one short paragraph per task saying what changed, then this table filled from `runs/before` and `runs/after`, then the machine line from the summary.
 
 | What | 1.1.0 | v2 |
@@ -140,6 +145,8 @@ Then update the docs from `runs/after/summary.md`:
 | WAC 1600 / 2000 / 2400 / 3000 | 120 / 130 / 128 / 127 | |
 | Each band against the one below (40 games) | | |
 | Band ratings against Stockfish | | |
+| Moves the mood changes, 800-1200 / 1600-2000 | `-onmain` numbers | |
+| Tilt above 0.2, 800-1200 | | |
 
 Say plainly where a target was missed. A missed target with honest numbers is fine. A hidden one isn't.
 

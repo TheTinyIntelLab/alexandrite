@@ -32,6 +32,9 @@ Cutting parameters and gaining accuracy pull against each other, so the accuracy
 
 ## What changes
 
+### 0. A mood that changes play
+This branch carries the mood fixes: negative confidence, high respect and nerves now reach the weights, depth cuts are smooth instead of a rounding cliff, mood nudges count in logits next to the habit prior, and a short post-blunder tilt makes play worse for a few moves. Today the real mood changes 13% of moves, against 42% for a new seed. The target is 25% or more at 800 to 1200 and 15% at 1600 to 2000, without breaking band order. Tilt fires too often so far. `v2/MOOD-RUNS.md` has the checks and the knobs.
+
 ### 1. Drop numpy and the unused net (size)
 - `net.py`, `net.npz` and `train_net.py` go. The net is opt-in, loses to the rules on STS (204 vs 235 of 600), and is 99.6% of the shipped numbers. The paper and git history keep the experiment.
 - `habits.npz` becomes a plain float32 file read with the standard library's `array` module. A list lookup is also about 3x faster than indexing numpy, though it's a small part of each move.
@@ -64,14 +67,13 @@ The pick: the smallest layout within 0.3 points of the best held-out top-1. The 
 ### 5. Measure every band
 40 games per band against Stockfish limited to the band's rating, plus 40 games between neighbouring bands. These numbers go in the README and `benchmarks.md` in place of the old 10-game estimates.
 
-## Also in v2, outside this run
+## Also in v2, outside this run (app work)
 
-- **Mood.** Post-blunder tilt and mood in the move logits are on the local `mood-v2` branch. Tilt still fires too often, and the pass bars need the `vector-tests` harness, which isn't in the repo. Animesh keeps this.
 - **App.** A Lite build without Stockfish (about 15 MB, no move ratings unless it finds a Stockfish), auto-save and resume, a hint button, keyboard play, a light theme, and signed macOS and Windows downloads (that one needs money: Apple $99 a year, Windows certificates from about EUR 49).
 
 ## Order
 
-1, then 2, then 3, then 4, then 5. Step 1 changes the habit file format, so it comes before the retrain. The tuning in step 4 reads the band settings that step 3 changes. The ratings come last, after every change to how the bot plays.
+0, then 1, 2, 3, 4 and 5. The mood comes first so later steps measure a settled bot. Step 1 changes the habit file format, so it comes before the retrain. The tuning in step 4 reads the band settings that step 3 changes. The ratings come last, after every change to how the bot plays.
 
 ## The run
 
